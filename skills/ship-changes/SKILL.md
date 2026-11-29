@@ -113,6 +113,24 @@ git commit -m "docs: update API authentication guide"
 
 ### 4. Execute Based on State
 
+**Updating an open PR (states `0 1` and `N 1`) on GitHub: use the script.** It runs the same steps every time and
+stops with an exit code instead of guessing:
+
+```bash
+~/.claude/skills/ship-changes/scripts/update-pr.sh                 # amend with your changes, keep the message
+~/.claude/skills/ship-changes/scripts/update-pr.sh -m "type: …"    # …and replace the message
+```
+
+1. **Refuse:** the default branch, no PR, a PR that isn't open, or not exactly one commit (exit 2).
+2. **Amend, fetch and rebase** onto the PR's target. A conflict stops it (exit 3). If nothing is left after the
+   rebase, the change is already upstream (exit 4).
+3. **Re-check the PR is open, then push** with `--force-with-lease`.
+4. **Confirm** the PR's head is the pushed commit (exit 5 if not), then wait for CI on that exact commit (exit 6
+   if it fails or never starts).
+
+It also checks with `git patch-id` that the rebase left your change unchanged, unless you resolved conflicts.
+The manual steps below are what it automates. *(Source: aljorhythm/devtools #13 and yat6-me #3, 2026-11-29.)*
+
 **No commit exists (0 0):**
 ```bash
 git add -A
@@ -120,10 +138,11 @@ git commit -m "type: [TICKET] description"
 git push -u origin HEAD
 ```
 
-**Commit exists (0 1) - Amend:**
+**Commit exists (0 1) - Amend** (by hand; prefer `update-pr.sh`). Always fetch and rebase before pushing:
 ```bash
 git add -A
 git commit --amend -m "type: [TICKET] updated description"
+git fetch origin && git rebase origin/$(target_branch)   # nothing left → the PR was merged: use a fresh branch
 git push --force-with-lease
 ```
 
