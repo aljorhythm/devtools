@@ -85,5 +85,12 @@ welcome; re-show the edit if it changed materially.
 - **The PR body:** what changed, with **each lesson's source**, plus the evidence that any commands were run.
 - **If the target repo has an open PR touching the same file:** wait for it to merge rather than conflicting with
   it, and say so.
+- **Deferred items:** if a confirmed lesson can't be applied now (blocked by an open PR on the same file, or
+  postponed), **open an issue at the source repo** so it survives the session. Include the lesson, its evidence
+  (source), the target file and the proposed edit, and say what it's blocked on. The PR that applies it later
+  closes it with `Closes #N`. Don't park lessons in PR comments, TODO files or agent memory, which nobody else
+  sees. *(Source: aljorhythm/devtools #13, the "rebase before every push" lesson deferred behind #12,
+  2026-11-29.)*
 
-Report the PR links, and which proposals were declined, so they aren't proposed again in the same session.
+Report the PR links, issue links for anything deferred, and which proposals were declined, so they aren't
+proposed again in the same session.
