@@ -60,6 +60,17 @@ glab mr view                            # GitLab
 
 If it's merged or closed, stop: start a fresh branch from the latest target instead of rewriting merged history.
 
+The PR can still be merged **between that check and your push**. So after pushing, confirm the PR's head is the
+commit you pushed:
+
+```bash
+[ "$(gh pr view --json headRefOid -q .headRefOid)" = "$(git rev-parse HEAD)" ] && echo "PR has your commit" \
+  || gh pr view --json state,mergedAt     # merged meanwhile? move the change to a fresh branch from the target
+```
+
+*(Source: yat6-me #3 was merged seconds before an amend was pushed. CI found no run for the new commit, and the
+PR's head stayed on the old one, 2026-11-29.)*
+
 ### 2. Check Current State
 
 ```bash
