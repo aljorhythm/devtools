@@ -191,6 +191,20 @@ elif git remote get-url origin | grep -q gitlab; then
 fi
 ```
 
+### 6. Wait for the pipeline on *this* commit
+
+Watch the run for the commit you just pushed, not the newest run on the branch. Right after a push, the newest
+run can still be the previous commit's, and a PR reads as pending or BLOCKED while it's actually green:
+
+```bash
+SHA=$(git rev-parse HEAD)
+ID=$(gh run list --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')   # retry until non-empty
+gh run watch "$ID" --exit-status
+gh pr view --json mergeStateStatus -q .mergeStateStatus                              # CLEAN when mergeable
+```
+
+*(Source: yat6-me PR #1, 2026-11-29.)*
+
 ---
 
 ## Multi-Commit Pattern: Group and Ship
