@@ -28,6 +28,10 @@ The reference repo is `shiponlywhat/nolja`, which passes every check.
 - PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so PRs can catch up.
 - Optional: auto-merge on, so a PR merges itself once checks pass.
 
+**Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
+settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
+*(Source: aljorhythm/devtools #8 and #9 merged as merge commits before the settings were applied, 2026-11-29.)*
+
 ## 1. Audit (read-only)
 
 ```bash

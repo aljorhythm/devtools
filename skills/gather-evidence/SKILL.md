@@ -151,6 +151,12 @@ commit them. Pick one of two modes:
 > ```
 >
 > Without the wrapper it fails with `Error: set CLOUDINARY_CLOUD_NAME in the env`.
+>
+> Pin the repo's Doppler project in a committed **`doppler.yaml`**
+> (`setup: [{ project: <p>, config: <c> }]`). `doppler setup --no-interactive` then links any checkout to it.
+> Check the keys are present **without printing them**:
+> `doppler run -- bash -c 'test -n "$CLOUDINARY_API_KEY" && echo ok'`.
+> *(Source: yat6-me PR #3, 2026-11-29.)*
 
 ```bash
 export CLOUDINARY_CLOUD_NAME=<cloud>
@@ -227,6 +233,16 @@ For GitLab, edit the MR description (`PUT /projects/:id/merge_requests/:iid`,
   - `![alt](url)` renders as a **plain link** (the alt text, blue/underlined),
     not an image; and
   - a raw `<img>` shows as **escaped literal text** (`&lt;img …&gt;`).
+  Check it by command, not by eye: fetch the PR's **rendered** body and request each image through
+  GitHub's proxy. Expect `200 image/*` for every image. No `camo` URLs at all means the images weren't embedded:
+
+  ```bash
+  gh api repos/{owner}/{repo}/pulls/{n} -H "Accept: application/vnd.github.html+json" --jq .body_html \
+    | grep -oE 'src="https://camo[^"]+"' | sed 's/^src="//; s/"$//' \
+    | while read -r u; do curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "$u"; done
+  ```
+
+  A successful upload doesn't prove the image renders. *(Source: yat6-me PR #3, 2026-11-29.)*
   When you see this, stop retrying external URLs. The only thing GitHub embeds is
   its **own** attachments: drag-drop the file into the PR editor → a
   `github.com/user-attachments/…` URL (this needs the web UI, so a headless agent
