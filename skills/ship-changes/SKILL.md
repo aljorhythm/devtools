@@ -48,6 +48,18 @@ git log --oneline -5 | head -3
 
 ## Single-Commit Pattern: Amend Workflow
 
+### 1. Updating an existing PR/MR? Confirm it's still open
+
+Before amending, rebasing or force-pushing a branch that already has a PR/MR, check that it hasn't been merged
+or closed meanwhile. The platform is the source of truth; your local branch goes stale the moment someone merges.
+
+```bash
+gh pr view --json state,mergedAt        # GitHub
+glab mr view                            # GitLab
+```
+
+If it's merged or closed, stop: start a fresh branch from the latest target instead of rewriting merged history.
+
 ### 2. Check Current State
 
 ```bash
@@ -106,19 +118,43 @@ git push --force-with-lease
 
 **Behind target (N 1) - Rebase first:**
 ```bash
+OLD_TIP=$(git rev-parse HEAD)
 git rebase origin/$(target_branch)
 # Resolve conflicts if any
 git add -A
 git commit --amend -m "type: [TICKET] description"
+git range-diff "$OLD_TIP~1..$OLD_TIP" "origin/$(target_branch)..HEAD"   # prove nothing was dropped (see below)
 git push --force-with-lease
 ```
 
-**Multiple commits (N 2+) - Squash:**
+**Multiple commits (N 2+) - Squash, then rebase:**
 ```bash
-git reset --soft origin/$(target_branch)
+OLD_TIP=$(git rev-parse HEAD)
+git reset --soft "$(git merge-base origin/$(target_branch) HEAD)"   # squash only YOUR commits
 git commit -m "type: [TICKET] description"
+git rebase origin/$(target_branch)                                   # replay onto latest; real conflicts surface here
+# verify nothing was lost (below), THEN:
 git push --force-with-lease
 ```
+
+> **Never squash with `git reset --soft origin/<target>`.** If the target moved since you branched, that parents
+> your *stale tree* onto the new tip and the squash commit **silently reverts everything that landed meanwhile**:
+> files you never touched get deleted, with no conflict and no warning. Resetting to the **merge-base** squashes
+> only your own commits; the rebase then replays your diff on top of the latest target.
+
+**Verify nothing was lost** before force-pushing:
+
+- **One commit rebased (N 1):** `git range-diff` pairs old and new commits. `=` means identical, and `!` should
+  show only what you meant to change (e.g. the message).
+- **Squashed (N 2+):** range-diff can't pair several commits with one, so it shows `<`/`>` rows even when
+  nothing is lost. Compare **patch IDs** instead. The same ID means the combined change is identical:
+
+```bash
+git diff "$(git merge-base origin/$(target_branch) "$OLD_TIP")" "$OLD_TIP" | git patch-id --stable   # before
+git diff "origin/$(target_branch)" HEAD | git patch-id --stable                                       # after
+```
+
+If you resolved conflicts during the rebase, the IDs will differ; review `git diff origin/$(target_branch) HEAD`.
 
 ### 5. Create/Update Merge/Pull Request (Optional)
 
@@ -136,6 +172,15 @@ gh pr edit --add-assignee @me  # Update existing
 # For other platforms
 # Use web interface or platform-specific CLI
 ```
+
+**Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to merge,
+use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
+
+**Don't stack PRs/MRs.** Branch every one off the target (`main`/`master`), never off another unmerged PR's
+branch. Once the lower one squash/rebase-merges, the upper one's base is stale: its diff can land in the dead
+branch instead of the target. If work depends on unmerged work, wait for it to land.
+
+**Issues:** if the repo tracks work in issues, reference the one this resolves in the body (`Closes #N`).
 
 **Quick detection:**
 ```bash
@@ -239,10 +284,11 @@ type: fix: auth: prevent token expiry race condition
 5. Then proceed with commit/push
 
 **Push rejected (force-with-lease failed):**
-- Someone else pushed to your branch or remote changed
-- Review incoming changes: `git fetch && git log HEAD..origin/HEAD`
-- Pull and rebase: `git pull --rebase`
-- If needed, force-push again: `git push --force-with-lease`
+- Someone else pushed to your branch (a maintainer, automation, "update branch" merging the target in)
+- Fetch and **look** at what the remote has: `git fetch && git log --oneline HEAD..origin/<branch>`
+- If it carries work you don't have, don't force over it: rebuild on the remote tip
+  (`git reset --hard origin/<branch>` on a scratch branch, `git cherry-pick <your commit>`), then push
+- Don't fetch immediately before a lease push without inspecting: refetching refreshes the lease and defeats it
 
 **Diverged history:**
 - Use `git push --force-with-lease` (safer than `--force`)
@@ -256,6 +302,9 @@ type: fix: auth: prevent token expiry race condition
 - **NEVER skip hooks** (`--no-verify`) unless explicitly requested
 - **NEVER use `--force`** alone—always use `--force-with-lease` for safety
 - **NEVER push directly to main/master/develop** (use feature branches + MR/PR workflow)
+- **NEVER squash with `git reset --soft origin/<target>`**; reset to `git merge-base origin/<target> HEAD`, then rebase
+- **NEVER merge automatically**; when asked, rebase-merge (no merge commits)
+- **One writer per branch**: only rewrite or force-push branches you are driving
 - **Test before pushing**: Run tests locally to catch issues early
 
 ---
@@ -275,8 +324,12 @@ git commit --amend
 # Rebase on target
 git rebase origin/main
 
-# Squash last N commits
-git rebase -i HEAD~N
+# Squash your branch to one commit (non-interactive; agents can't use rebase -i)
+git reset --soft "$(git merge-base origin/main HEAD)" && git commit
+
+# Prove a rebase dropped nothing (one commit) / a squash changed nothing (same patch id before and after)
+git range-diff <old-base>..<old-tip> origin/main..HEAD
+git diff <old-base> <old-tip> | git patch-id --stable; git diff origin/main HEAD | git patch-id --stable
 
 # Safe force push
 git push --force-with-lease
