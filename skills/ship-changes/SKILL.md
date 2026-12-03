@@ -212,6 +212,12 @@ branch instead of the target. If work depends on unmerged work, wait for it to l
 
 **Issues:** if the repo tracks work in issues, reference the one this resolves in the body (`Closes #N`).
 
+**Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
+section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
+For a **fix**, show **before and after** on data where the bug is visible; default screenshots can miss it
+entirely. No UI change: paste the test output or a curl response instead. *(Source: yat6-me PR #25 shipped a
+chart-label fix with no screenshots; its default six-week shots wouldn't have shown the bug, 2026-12-03.)*
+
 **Quick detection:**
 ```bash
 if git remote get-url origin | grep -q github; then
@@ -396,3 +402,4 @@ of [`aljorhythm/devtools`](https://github.com/aljorhythm/devtools).
 - **Commit message generation**: Use `/commit-message` skill to format properly
 - **Git conventions**: Check your repo's contributing guide for specific rules
 - **MR/PR workflow**: Create and manage merge/pull requests for code review
+- **gather-evidence**: screenshots for the PR body that render inline (Cloudinary)
