@@ -506,6 +506,12 @@ alias cursor='open -a /Applications/Cursor.app/'
 alias rbmine='open /Applications/RubyMine.app/'
 
 #─────────────────────────────────
+# Claude Code
+#─────────────────────────────────
+# Raise Claude Code's MCP tool output limit (tokens) so large MCP results aren't truncated
+export MAX_MCP_OUTPUT_TOKENS=50000
+
+#─────────────────────────────────
 # Python
 #─────────────────────────────────
 function monpy() { nodemon -L --watch "$1" --exec "python $1"; }
