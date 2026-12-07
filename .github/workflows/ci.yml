@@ -1,0 +1,26 @@
+name: CI
+
+# Every tracked shell script parses: zsh -n for zsh scripts, bash -n for the rest.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -yq zsh >/dev/null
+      - name: Syntax-check shell scripts
+        shell: bash
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            if head -1 "$f" | grep -q zsh; then sh=zsh; else sh=bash; fi
+            "$sh" -n "$f" || { echo "::error file=$f::$sh -n failed"; fail=1; }
+          done < <(git ls-files '*.sh')
+          exit "$fail"
