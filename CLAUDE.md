@@ -7,6 +7,7 @@ Personal dev tools: shell config, setup scripts, per-tool notes and shared agent
 - `install.sh` / `init.sh` run `01_install_softwares.sh`, `02_install_packages.sh` and `03_set_up_bash_profile.sh`; the last one writes `.zshrc.out` with lines that source `.this_profile.sh` (local, gitignored) and `my_bash_profile.sh`, for the user's `~/.zshrc` to pick up. Shell aliases, functions and env vars go in `my_bash_profile.sh`, under the matching `# Section` header.
 - Notes are one Markdown file per tool (`git.md`, `docker.md`, `go.md`, …). Add to the existing file for that tool; create a new `<tool>.md` only for a new tool.
 - `skills/` is the source of the shared agent skills.
+- Work items are one file each in `todo/` (format in `todo/README.md`); the PR that finishes one deletes its file.
 
 ## Shared skills
 
