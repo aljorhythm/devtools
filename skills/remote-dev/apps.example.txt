@@ -1,0 +1,4 @@
+# One app per line: <owner>/<repo> | <install command, run in the clone as `dev`>
+# Keep your real list in a private repo and pass it with APPS=<path>.
+your-org/your-app | npm ci
+your-org/other-app | source commands.sh && other-install

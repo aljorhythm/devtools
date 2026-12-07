@@ -1,0 +1,19 @@
+# Claude Code Remote Control for ~/work/<app>, as a systemd user service of `dev`:
+#   systemctl --user enable --now claude-rc@<app>
+# Starts at boot (lingering is on) and restarts when it exits (e.g. after ~10 min without network).
+# Sessions get GH_TOKEN from Doppler remote-dev/dev at run time; nothing is stored on disk.
+# Needs, once per VM: claude login and "Enable Remote Control? y"; once per app: folder trust.
+[Unit]
+Description=Claude Code Remote Control (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/work/%i
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/doppler run -p remote-dev -c dev --no-check-version -- %h/.local/bin/claude remote-control --name %i --spawn worktree --permission-mode auto
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

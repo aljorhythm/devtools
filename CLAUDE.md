@@ -10,7 +10,7 @@ Personal dev tools: shell config, setup scripts, per-tool notes and shared agent
 
 ## Shared skills
 
-`skills/<name>/SKILL.md` — currently `ship-changes`, `gather-evidence`, `capture-learnings` and `github-audit`.
+`skills/<name>/SKILL.md` — currently `ship-changes`, `gather-evidence`, `capture-learnings`, `github-audit` and `remote-dev`.
 
 - Projects install them with `npx skills add aljorhythm/devtools -s <skill>` and pin the version in their `skills-lock.json`.
 - `my-skills.sh` installs them for the user globally: it removes all global skills, then runs `npx skills add "https://github.com/aljorhythm/devtools/tree/master/skills/<skill>" -g -y` for each one listed (currently `ship-changes`).
