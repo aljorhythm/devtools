@@ -71,6 +71,10 @@ commit you pushed:
 *(Source: yat6-me #3 was merged seconds before an amend was pushed. CI found no run for the new commit, and the
 PR's head stayed on the old one, 2026-11-29.)*
 
+The same goes for **editing the PR's description or title** (`gh pr edit`): check it's still open first. A merged
+PR's description is its record; describing work that isn't in it misleads whoever reads it later. *(Source:
+yat6-me #42 merged mid-work and its description was then edited to describe the next change, 2026-12-06.)*
+
 ### 2. Check Current State
 
 ```bash
