@@ -19,4 +19,4 @@ Personal dev tools: shell config, setup scripts, per-tool notes and shared agent
 ## Conventions
 
 - Branch from latest `master`, one Conventional Commits commit per PR, open a PR to `master`; the repo allows rebase merges only.
-- Syntax-check edited shell files (`bash -n` / `zsh -n`) before committing.
+- Syntax-check edited shell files (`bash -n` / `zsh -n`) before committing; CI (`Check`) runs the same on every PR.
