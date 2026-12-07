@@ -1,0 +1,65 @@
+---
+name: check-prs
+description: "Report, in one fixed format, whether each open PR is ready to merge or needs a rebase, conflict resolution, a check fixed, or another PR merged first — grouped by repo, with checks, commits behind the base branch, conflicts now and after other open PRs merge, and the next step. Read-only. Use when asked to check PR status, which PRs are ready, what's blocking my PRs, or whether PRs need rebasing."
+compatibility: "Requires gh (authenticated) and jq."
+---
+
+# Check PRs — Is Each Open PR Ready to Merge?
+
+> **Skill home / raising changes.** This skill lives in
+> [`aljorhythm/devtools` → `skills/check-prs`](https://github.com/aljorhythm/devtools/tree/master/skills/check-prs)
+> and is installed from there. **Raise any change as a PR to that repo**, not to a project that merely uses
+> the skill.
+
+## Run it
+
+```bash
+~/.claude/skills/check-prs/scripts/check-prs.sh                    # my open PRs across GitHub
+~/.claude/skills/check-prs/scripts/check-prs.sh owner/repo [...]   # every open PR in these repos
+```
+
+The no-argument default is `gh search prs --author @me --state open`. Show the user the script's output
+as it is: the format is fixed so answers look the same every time. Add a short summary after it only if
+asked, or to point at the PRs that need the user (conflicts, failing checks).
+
+## The format
+
+Grouped by repo, sorted by PR number, one block per PR:
+
+```
+## owner/repo
+#24 docs: some change — https://github.com/owner/repo/pull/24
+  Checks:    pass | pending (names) | fail (names) | none
+  Rebase:    no | yes, N behind main
+  Conflicts: none with main | yes, with main (likely: files); may conflict once #N merges (both edit files); #N also edits files (merge this first)
+  Next:      ready to merge | rebase: gh pr update-branch 24 --rebase --repo owner/repo | resolve conflicts (hand rebase onto main) | fix check: name | wait for checks | wait on #N, then rebase | ...
+```
+
+- **Checks.** A failing check that also fails on the tip of the base branch is marked
+  `also failing on main: pipeline?`: the failure is probably the pipeline's (a runner image, a secret, a
+  flaky deploy), not the PR's. Look at the logs before saying which (`gh run view --log-failed`).
+- **Rebase.** Commits on the base branch since the PR's merge base (`gh api repos/R/compare/<head>...<base>`).
+  Repos that require branches to be up to date can't merge a PR that's behind, even when green. A clean
+  rebase is `gh pr update-branch <n> --rebase --repo R`.
+- **Conflicts.** "With main" is GitHub's own verdict (`mergeable` CONFLICTING / `mergeStateStatus` DIRTY);
+  the "likely" files are the ones both the PR and the base changed since the merge base. Conflicts need a
+  hand rebase that understands both sides. "May conflict once #N merges" means two open PRs edit the same
+  file; the one closer to ready (ready, waiting, behind, failing, conflicting, draft; then lower number)
+  should merge first and the other rebases after.
+- **Next.** Every step that applies, most urgent first, joined by `;`. "Blocked by a branch rule" means
+  GitHub says BLOCKED with nothing else visibly wrong: usually a required review or a required check that
+  never ran.
+
+## Rules
+
+- **Read-only.** The skill never rebases, pushes, comments or merges. Rebasing a branch is its own
+  session's job (one writer per branch); report the step and let the user or that session do it.
+- **To wait** for a PR to merge, close or get reviewed, listen instead of polling:
+
+  ```bash
+  gh event listen --resource <pr-url> \
+    --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1
+  ```
+
+  It exits after the first event; read the PR again then, and run it again for the next one. See
+  `gh event listen --help` for other events (head pushed, check suite completed, merge conflict).
