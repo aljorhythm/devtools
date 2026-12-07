@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Read-only status report of open pull requests: checks, rebase, conflicts, next step.
+# Changes nothing: never rebases, pushes, comments or merges.
+# Usage: check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
+#        check-prs.sh <owner/repo> ...    # every open PR in the named repos
+# Output: grouped by repo, sorted by PR number; the same state gives the same output.
+# Requires: gh (authenticated), jq.
+set -euo pipefail
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# 1. Which PRs: "owner/repo<TAB>number", sorted.
+if [[ $# -eq 0 ]]; then
+  gh search prs --author @me --state open --limit 200 --json repository,number \
+    --jq '.[] | "\(.repository.nameWithOwner)\t\(.number)"'
+else
+  for repo in "$@"; do
+    gh pr list --repo "$repo" --state open --limit 200 --json number --jq ".[] | \"$repo\t\(.number)\""
+  done
+fi | sort -t$'\t' -k1,1 -k2,2n -u > "$TMP/prs"
+
+if [[ ! -s "$TMP/prs" ]]; then
+  echo "No open PRs."
+  exit 0
+fi
+
+FIELDS=number,title,url,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefOid,statusCheckRollup,files
+
+# Names of checks failing on the tip of a base branch (cached per repo/branch): a PR failing the same
+# check is likely the pipeline's fault, not the PR's.
+base_failing() { # base_failing <repo> <branch>
+  local cache="$TMP/base-$(tr '/' '_' <<<"$1-$2")"
+  if [[ ! -f "$cache" ]]; then
+    {
+      gh api "repos/$1/commits/$2/check-runs?per_page=100" --jq \
+        '.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure") | .name' || true
+      gh api "repos/$1/commits/$2/status" --jq \
+        '.statuses[] | select(.state == "failure" or .state == "error") | .context' || true
+    } 2>/dev/null | sort -u | jq -R . | jq -s . > "$cache"
+  fi
+  cat "$cache"
+}
+
+# 2. Gather each PR, plus how far behind its base it is and which files conflict with the base.
+while IFS=$'\t' read -r repo n; do
+  # GitHub computes mergeability lazily: UNKNOWN on the first read, so ask again briefly.
+  for _ in 1 2 3 4 5; do
+    # stderr only on failure: gh prints a hint about `gh event listen` on every pr view.
+    gh pr view "$n" --repo "$repo" --json "$FIELDS" > "$TMP/pr.json" 2> "$TMP/err" || { cat "$TMP/err" >&2; exit 1; }
+    [[ "$(jq -r .mergeable "$TMP/pr.json")" != UNKNOWN ]] && break
+    sleep 2
+  done
+  base=$(jq -r .baseRefName "$TMP/pr.json")
+  head=$(jq -r .headRefOid "$TMP/pr.json")
+  # compare <head>...<base>: the base's commits since the merge base, and the files they touch.
+  gh api "repos/$repo/compare/$head...$base" --jq '{behind: .ahead_by, baseFiles: [.files[]?.filename]}' \
+    > "$TMP/cmp.json" 2>/dev/null || echo '{"behind": null, "baseFiles": []}' > "$TMP/cmp.json"
+  jq --arg repo "$repo" --slurpfile cmp "$TMP/cmp.json" --argjson baseFailing "$(base_failing "$repo" "$base")" \
+    '. + {repo: $repo, behind: $cmp[0].behind, baseFiles: $cmp[0].baseFiles, baseFailing: $baseFailing}' \
+    "$TMP/pr.json" >> "$TMP/all.jsonl"
+done < "$TMP/prs"
+
+# 3. Report.
+jq -rs '
+  def checks:
+    [ .statusCheckRollup[]?
+      | { name: (.name // .context),
+          s: ( if .__typename == "StatusContext" then
+                 ({SUCCESS: "pass", FAILURE: "fail", ERROR: "fail"}[.state] // "pending")
+               elif .status != "COMPLETED" then "pending"
+               elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass"
+               else "fail" end ) } ]
+    | unique_by(.name + .s);
+  def failing: [checks[] | select(.s == "fail") | .name] | unique;
+  def pending: [checks[] | select(.s == "pending") | .name] | unique;
+  def conflicting: .mergeable == "CONFLICTING" or .mergeStateStatus == "DIRTY";
+  def files: [.files[]?.path];
+  # Lower merges first: ready, then waiting, then needing work.
+  def rank:
+    if .isDraft then 5 elif conflicting then 4 elif (failing | length) > 0 then 3
+    elif (.behind // 0) > 0 or .mergeStateStatus == "BEHIND" then 2
+    elif (pending | length) > 0 or .mergeStateStatus == "BLOCKED" then 1 else 0 end;
+  def list: if length > 8 then (.[:8] | join(", ")) + ", +\(length - 8) more" else join(", ") end;
+
+  group_by(.repo)[]
+  | . as $prs
+  | "## \(.[0].repo)",
+    ( sort_by(.number)[]
+      | . as $pr
+      | ($pr | failing) as $fail
+      | ($pr | pending) as $pend
+      | ([ $prs[] | select(.number != $pr.number and .baseRefName == $pr.baseRefName)
+           | { n: .number, r: rank, files: ((files) - ((files) - ($pr | files))) }
+           | select(.files | length > 0) ]
+         | sort_by(.n)) as $overlaps
+      | ([ $overlaps[] | select([.r, .n] < [($pr | rank), $pr.number]) ]) as $first
+      | ([ $overlaps[] | select([.r, .n] > [($pr | rank), $pr.number]) ]) as $after
+      | ($pr | conflicting) as $dirty
+      | ((($pr | files) - (($pr | files) - $pr.baseFiles))) as $baseConflict
+      | "#\($pr.number) \($pr.title)\(if $pr.isDraft then " [draft]" else "" end) — \($pr.url)",
+        "  Checks:    " + (
+          if ($pr.statusCheckRollup | length) == 0 then "none"
+          elif ($fail | length) > 0 then
+            "fail (" + ([ $fail[] | . + (if IN($pr.baseFailing[]) then ", also failing on \($pr.baseRefName): pipeline?" else "" end) ] | join("; ")) + ")"
+          elif ($pend | length) > 0 then "pending (\($pend | list))"
+          else "pass" end ),
+        "  Rebase:    " + (
+          if $pr.behind == null then "unknown (could not compare with \($pr.baseRefName))"
+          elif $pr.behind > 0 then "yes, \($pr.behind) behind \($pr.baseRefName)"
+          else "no" end ),
+        "  Conflicts: " + (
+          [ (if $dirty then "yes, with \($pr.baseRefName)"
+               + (if ($baseConflict | length) > 0 then " (likely: \($baseConflict | list))" else "" end)
+             else "none with \($pr.baseRefName)" end),
+            ($first[] | "may conflict once #\(.n) merges (both edit \(.files | list))"),
+            ($after[] | "#\(.n) also edits \(.files | list) (merge this first)") ]
+          | join("; ") ),
+        "  Next:      " + (
+          [ (if $pr.isDraft then "finish the draft, mark ready" else empty end),
+            (if $dirty then "resolve conflicts (hand rebase onto \($pr.baseRefName))"
+             elif ($first | length) > 0 then "wait on " + ([$first[] | "#\(.n)"] | join(", ")) + ", then rebase"
+             elif ($pr.behind // 0) > 0 then "rebase: gh pr update-branch \($pr.number) --rebase --repo \($pr.repo)"
+             else empty end),
+            (if ($fail | length) > 0 then "fix check: \($fail | join(", "))" else empty end),
+            (if ($fail | length) == 0 and ($pend | length) > 0 then "wait for checks" else empty end),
+            (if $pr.reviewDecision == "CHANGES_REQUESTED" then "address requested changes"
+             elif $pr.reviewDecision == "REVIEW_REQUIRED" then "get a review" else empty end) ]
+          | if length == 0 then
+              (if $pr.mergeStateStatus == "BLOCKED" then "blocked by a branch rule (check required reviews/checks)"
+               else "ready to merge" end)
+            else join("; ") end )
+    ),
+    ""
+' "$TMP/all.jsonl"
