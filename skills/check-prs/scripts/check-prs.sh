@@ -79,7 +79,7 @@ jq -rs '
   # Lower merges first: ready, then waiting, then needing work.
   def rank:
     if .isDraft then 5 elif conflicting then 4 elif (failing | length) > 0 then 3
-    elif (.behind // 0) > 0 or .mergeStateStatus == "BEHIND" then 2
+    elif .mergeStateStatus == "BEHIND" then 2
     elif (pending | length) > 0 or .mergeStateStatus == "BLOCKED" then 1 else 0 end;
   def list: if length > 8 then (.[:8] | join(", ")) + ", +\(length - 8) more" else join(", ") end;
 
@@ -107,7 +107,8 @@ jq -rs '
           else "pass" end ),
         "  Rebase:    " + (
           if $pr.behind == null then "unknown (could not compare with \($pr.baseRefName))"
-          elif $pr.behind > 0 then "yes, \($pr.behind) behind \($pr.baseRefName)"
+          elif $pr.mergeStateStatus == "BEHIND" then "yes, \($pr.behind) behind \($pr.baseRefName) (the repo requires up to date)"
+          elif $pr.behind > 0 then "not needed, \($pr.behind) behind \($pr.baseRefName)"
           else "no" end ),
         "  Conflicts: " + (
           [ (if $dirty then "yes, with \($pr.baseRefName)"
@@ -120,7 +121,7 @@ jq -rs '
           [ (if $pr.isDraft then "finish the draft, mark ready" else empty end),
             (if $dirty then "resolve conflicts (hand rebase onto \($pr.baseRefName))"
              elif ($first | length) > 0 then "wait on " + ([$first[] | "#\(.n)"] | join(", ")) + ", then rebase"
-             elif ($pr.behind // 0) > 0 then "rebase: gh pr update-branch \($pr.number) --rebase --repo \($pr.repo)"
+             elif $pr.mergeStateStatus == "BEHIND" then "rebase: gh pr update-branch \($pr.number) --rebase --repo \($pr.repo)"
              else empty end),
             (if ($fail | length) > 0 then "fix check: \($fail | join(", "))" else empty end),
             (if ($fail | length) == 0 and ($pend | length) > 0 then "wait for checks" else empty end),
