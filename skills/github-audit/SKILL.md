@@ -1,6 +1,6 @@
 ---
 name: github-audit
-description: "Audit a GitHub repo's settings against my style — only linear history (rebase-merge only, linear history required, no force pushes) and the pipeline must pass (CI on PRs, required up-to-date status checks) — report PASS/FAIL per setting, and fix them only after confirmation. Use when asked to audit, check or set up a repo's GitHub settings, branch protection, merge methods, required checks, or to make a repo match my conventions."
+description: "Audit a GitHub repo's settings against my style — only linear history (rebase-merge only, linear history required, no force pushes) and the pipeline must pass (CI on PRs, required status checks, auto-merge) — report PASS/FAIL per setting, and fix them only after confirmation. Use when asked to audit, check or set up a repo's GitHub settings, branch protection, merge methods, required checks, or to make a repo match my conventions."
 compatibility: "Requires gh (authenticated, with admin rights on the repo to apply fixes). Branch protection on private repos needs GitHub Pro or an org with a paid plan."
 ---
 
@@ -24,9 +24,13 @@ The reference repo is `shiponlywhat/nolja`, which passes every check.
 
 **Pipeline must pass**
 - A CI workflow runs on `pull_request`.
-- Its job(s) are **required status checks**, and **strict** (the branch must be up to date with the default branch).
-- PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so PRs can catch up.
-- Optional: auto-merge on, so a PR merges itself once checks pass.
+- Its job(s) are **required status checks**, **not strict**: a PR needn't be up to date with the default
+  branch. Strict made every merge force the other open PRs to rebase and rerun CI; the CI run on pushes to
+  the default branch catches two PRs that pass alone but break together, and GitHub still refuses PRs with
+  merge conflicts. *(Source: turned off in five repos after it slowed merging down, 2026-12-08.)*
+- PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so a PR can still
+  catch up when wanted.
+- Auto-merge is on, so a PR marked `gh pr merge --auto --rebase` merges itself once its checks pass.
 
 **Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
 settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
@@ -91,7 +95,7 @@ job blocks every PR forever.
 ```bash
 gh api -X PUT repos/<owner/repo>/branches/<default>/protection --input - <<'EOF'
 {
-  "required_status_checks": { "strict": true, "contexts": ["<check name>"] },
+  "required_status_checks": { "strict": false, "contexts": ["<check name>"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0, "dismiss_stale_reviews": true },
   "restrictions": null,

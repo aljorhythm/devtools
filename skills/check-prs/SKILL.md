@@ -30,7 +30,7 @@ Grouped by repo, sorted by PR number, one block per PR:
 ## owner/repo
 #24 docs: some change — https://github.com/owner/repo/pull/24
   Checks:    pass | pending (names) | fail (names) | none
-  Rebase:    no | yes, N behind main
+  Rebase:    no | not needed, N behind main | yes, N behind main (the repo requires up to date)
   Conflicts: none with main | yes, with main (likely: files); may conflict once #N merges (both edit files); #N also edits files (merge this first)
   Next:      ready to merge | rebase: gh pr update-branch 24 --rebase --repo owner/repo | resolve conflicts (hand rebase onto main) | fix check: name | wait for checks | wait on #N, then rebase | ...
 ```
@@ -39,8 +39,9 @@ Grouped by repo, sorted by PR number, one block per PR:
   `also failing on main: pipeline?`: the failure is probably the pipeline's (a runner image, a secret, a
   flaky deploy), not the PR's. Look at the logs before saying which (`gh run view --log-failed`).
 - **Rebase.** Commits on the base branch since the PR's merge base (`gh api repos/R/compare/<head>...<base>`).
-  Repos that require branches to be up to date can't merge a PR that's behind, even when green. A clean
-  rebase is `gh pr update-branch <n> --rebase --repo R`.
+  Being behind only blocks a merge in a repo that requires branches to be up to date (GitHub then says
+  `BEHIND`); otherwise it's reported as "not needed", for information. A clean rebase is
+  `gh pr update-branch <n> --rebase --repo R`.
 - **Conflicts.** "With main" is GitHub's own verdict (`mergeable` CONFLICTING / `mergeStateStatus` DIRTY);
   the "likely" files are the ones both the PR and the base changed since the merge base. Conflicts need a
   hand rebase that understands both sides. "May conflict once #N merges" means two open PRs edit the same

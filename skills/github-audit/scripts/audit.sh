@@ -26,8 +26,8 @@ echo "## Merge settings (linear history)"
 expect "allow_merge_commit"  "$MERGE"  false "merge commits break linear history"
 expect "allow_squash_merge"  "$SQUASH" false "rebase is the one merge method"
 expect "allow_rebase_merge"  "$REBASE" true  "rebase is the one merge method"
-expect "allow_update_branch" "$UPDATE" true  "lets PRs catch up when checks must be up to date"
-[[ "$AUTO" == true ]] && pass "allow_auto_merge = true" || warn "allow_auto_merge = $AUTO (optional: merge automatically once checks pass)"
+expect "allow_update_branch" "$UPDATE" true  "lets a PR catch up with the default branch when wanted"
+expect "allow_auto_merge"    "$AUTO"   true  "a PR merges itself once its checks pass"
 echo
 
 echo "## Branch protection on $BRANCH"
@@ -47,7 +47,7 @@ else
   expect "enforce_admins"          "$ADMINS" true  "rules apply to admins too"
   expect "pull request required"   "$PR_REQUIRED" true "changes land via PRs, so checks run"
   [[ "$CONTEXTS" != "-" ]] && pass "required status checks = $CONTEXTS" || fail "required status checks = none — the pipeline isn't required to pass"
-  expect "status checks strict (up to date)" "$STRICT" true "branch must include latest $BRANCH before merging"
+  expect "status checks strict (up to date)" "$STRICT" false "not strict: merging needn't wait for a rebase; CI on $BRANCH catches combined breakage"
 fi
 echo
 
