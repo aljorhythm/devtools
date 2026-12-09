@@ -538,7 +538,7 @@ alias go-clean="go clean -i -testcache -modcache -x -r -cache"
 alias cpssh='cat ~/.ssh/id_rsa.pub | pbcopy'
 function do-ssh-agent {
 	ssh-add --apple-load-keychain
-	ssh-add --apple-use-keychain /Users/joel.lim/.ssh/post_nx
+	ssh-add --apple-use-keychain ~/.ssh/post_nx
 }
 
 #─────────────────────────────────
