@@ -36,7 +36,8 @@ apps)
   vm 'cat /tmp/add-apps.log'
   exit ;;
 skills)
-  vm "sudo -iu dev bash -c 'curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh | ~/.local/bin/mise exec -- bash' 2>&1 | grep -vE \"^\\s*$\" | tail -20; sudo -iu dev ls ~dev/.agents/skills"
+  # From a file, with no stdin: piped into bash, the first npx reads the rest of the script and nothing installs.
+  vm "sudo -iu dev bash -c 'curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh -o ~/.my-skills.sh && cd ~ && ~/.local/bin/mise exec -- bash ~/.my-skills.sh </dev/null >~/.my-skills.log 2>&1 || tail -20 ~/.my-skills.log'; echo 'global skills:'; sudo -iu dev ls ~dev/.claude/skills"
   exit ;;
 "") ;;
 *) echo "usage: $0 [apps [app] | health | skills]" >&2; exit 1 ;;

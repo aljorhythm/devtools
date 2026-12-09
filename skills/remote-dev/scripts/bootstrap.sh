@@ -51,7 +51,9 @@ grep -q 'mise activate' ~/.bashrc || echo 'eval "$(~/.local/bin/mise activate ba
 [ -x ~/.local/bin/claude ] || curl -fsSL https://claude.ai/install.sh | bash
 mkdir -p ~/work
 # The shared global skills (devtools my-skills.sh: ship-changes, check-prs, parallelize, …)
-curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh | ~/.local/bin/mise exec -- bash
+# From a file, with no stdin: npx reads stdin, and would swallow the rest of a piped script (this heredoc too)
+curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh -o ~/.my-skills.sh
+~/.local/bin/mise exec -- bash ~/.my-skills.sh </dev/null
 # GitHub over HTTPS with gh's login, even for git@github.com: URLs (e.g. submodules)
 git config --global url.https://github.com/.insteadOf git@github.com:
 USER
