@@ -33,6 +33,8 @@ Run from a machine with `gcloud` and Doppler logged in (a laptop, or Google Clou
    folder, and starts its service. Runs in tmux on the VM; the output is printed when it finishes.
 
 - **Add an app:** add its line to the apps list, then `rebuild.sh apps <app>`.
+- **Global skills:** `PROJECT=<id> scripts/rebuild.sh skills` reinstalls devtools' `my-skills.sh` for `dev`
+  (bootstrap does it too), so every app session has `ship-changes`, `check-prs`, `parallelize`, ….
 - **Health:** `PROJECT=<id> scripts/rebuild.sh health`: services, Claude, GitHub and Tailscale logins,
   memory, disk, and whether a reboot is pending.
 - Defaults: `NAME=dev`, `ZONE=asia-southeast1-b`, `MACHINE=e2-medium`, `DISK_GB=50`.
@@ -42,7 +44,7 @@ Run from a machine with `gcloud` and Doppler logged in (a laptop, or Google Clou
 - `gcp-create.sh`: the VM, with SSH only through Google's IAP range (default open SSH/RDP rules removed)
   and OS Login.
 - `bootstrap.sh` (as root on the VM): packages, `gh`, Doppler, Tailscale, automatic security updates; a
-  `dev` user without sudo with mise (Node, pnpm) and Claude Code; Playwright's system libraries; the
+  `dev` user without sudo with mise (Node, pnpm), Claude Code and the global skills; Playwright's system libraries; the
   service template; Claude settings and shell wrappers (below).
 - `connect.sh`: pipes your Doppler login to `dev` (never shown), joins Tailscale with `TAILSCALE_AUTHKEY`,
   makes `gh` the git credential helper.

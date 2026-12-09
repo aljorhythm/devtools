@@ -4,6 +4,7 @@
 #   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps     # after the Claude login: add every app
 #   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps my-app  # add or reinstall one app
 #   PROJECT=<gcp project> ./rebuild.sh health                   # services, logins, disk and memory
+#   PROJECT=<gcp project> ./rebuild.sh skills                   # reinstall the global skills (my-skills.sh)
 # Steps that need you: the Claude login (one browser approval), between the first two runs.
 set -euo pipefail
 : "${PROJECT:?set PROJECT}"
@@ -34,8 +35,11 @@ apps)
   until vm 'sudo -iu dev tmux has-session -t add-apps 2>/dev/null || echo done' 2>/dev/null | grep -q done; do sleep 30; done
   vm 'cat /tmp/add-apps.log'
   exit ;;
+skills)
+  vm "sudo -iu dev bash -c 'curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh | ~/.local/bin/mise exec -- bash' 2>&1 | grep -vE \"^\\s*$\" | tail -20; sudo -iu dev ls ~dev/.agents/skills"
+  exit ;;
 "") ;;
-*) echo "usage: $0 [apps [app] | health]" >&2; exit 1 ;;
+*) echo "usage: $0 [apps [app] | health | skills]" >&2; exit 1 ;;
 esac
 
 apps_file
