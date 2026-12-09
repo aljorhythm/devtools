@@ -75,6 +75,18 @@ The same goes for **editing the PR's description or title** (`gh pr edit`): chec
 PR's description is its record; describing work that isn't in it misleads whoever reads it later. *(Source:
 yat6-me #42 merged mid-work and its description was then edited to describe the next change, 2026-12-06.)*
 
+**Then pull the target before editing.** A PR that's behind but doesn't conflict can merge as it is: don't rebase
+it just to catch up. But before you edit the branch again (a fix, review feedback, a new change), rebase it onto
+the latest target first, and skim what landed since: other PRs may have changed the skills, agent docs or docs
+you're about to follow.
+
+```bash
+~/.claude/skills/ship-changes/scripts/pull-base.sh   # rebase onto the target; list what landed, flag skill/doc changes
+```
+
+Read any skill or doc change it flags before editing. *(Source: the user, after requiring branches to be up to
+date was turned off in every repo, 2026-12-09.)*
+
 ### 2. Check Current State
 
 ```bash
