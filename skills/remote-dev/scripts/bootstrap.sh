@@ -50,6 +50,8 @@ grep -q 'mise activate' ~/.bashrc || echo 'eval "$(~/.local/bin/mise activate ba
 # Claude Code (native installer, auto-updates)
 [ -x ~/.local/bin/claude ] || curl -fsSL https://claude.ai/install.sh | bash
 mkdir -p ~/work
+# The shared global skills (devtools my-skills.sh: ship-changes, check-prs, parallelize, …)
+curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh | ~/.local/bin/mise exec -- bash
 # GitHub over HTTPS with gh's login, even for git@github.com: URLs (e.g. submodules)
 git config --global url.https://github.com/.insteadOf git@github.com:
 USER
