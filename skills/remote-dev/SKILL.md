@@ -23,7 +23,7 @@ the VM; the phone is the remote. Each session gets its own git worktree.
 
 ## Commands
 
-Run from a machine with `gcloud` and Doppler logged in (a laptop, or Google Cloud Shell):
+Run from a machine with `gcloud` and Doppler logged in (a laptop, or [Cloud Shell](#from-the-phone-cloud-shell)):
 
 1. `PROJECT=<id> APPS=<apps.txt> scripts/rebuild.sh`: creates the VM if missing, bootstraps it and
    connects it. Safe to rerun.
@@ -39,8 +39,30 @@ Run from a machine with `gcloud` and Doppler logged in (a laptop, or Google Clou
   memory, disk, and whether a reboot is pending.
 - Defaults: `NAME=dev`, `ZONE=asia-southeast1-b`, `MACHINE=e2-medium`, `DISK_GB=50`.
 
+## From the phone (Cloud Shell)
+
+[Cloud Shell](https://shell.cloud.google.com) runs in the phone's browser with `gcloud` logged in as you,
+and keeps `$HOME` between sessions (the rest of its machine is reset). Everything above works there.
+
+1. Once: `git clone https://github.com/aljorhythm/devtools ~/devtools && bash ~/devtools/skills/remote-dev/scripts/cloudshell-setup.sh`.
+   It installs the Doppler CLI into `~/.local/bin` (gh, jq and tmux come with Cloud Shell); rerun it to
+   update the scripts.
+2. Once: `doppler login`. Answer `n` to opening a browser, open the printed link, approve the code.
+3. Fetch the apps list (rerun after changing it), read with `GH_TOKEN` from Doppler, so no `gh` login:
+   `APPS_SRC=<owner>/<private-repo>:<path>/apps.txt bash ~/devtools/skills/remote-dev/scripts/cloudshell-setup.sh`
+   writes `~/apps.txt`.
+4. Then as usual, from `~/devtools/skills/remote-dev/scripts`: `PROJECT=<id> ./rebuild.sh health`, or
+   `PROJECT=<id> APPS=~/apps.txt ./rebuild.sh [apps [app] | skills]`, and the Claude login over
+   `gcloud compute ssh … -t sudo -iu dev claude auth login` (open its link on the phone, paste the code back).
+
+- The first `gcloud compute ssh` makes an SSH key in `~/.ssh` and adds it to your OS Login profile.
+- Cloud Shell stops a session that sits idle, and after 12 hours; it deletes a `$HOME` unused for 120 days
+  (rerun step 1 and 2). `apps` runs on the VM in tmux, so a stopped Cloud Shell doesn't stop it: check
+  with `rebuild.sh health`. A full rebuild's bootstrap doesn't: keep the page open until it ends.
+
 ## What each script does
 
+- `cloudshell-setup.sh`: readies Cloud Shell (above); never logs in.
 - `gcp-create.sh`: the VM, with SSH only through Google's IAP range (default open SSH/RDP rules removed)
   and OS Login.
 - `bootstrap.sh` (as root on the VM): packages, `gh`, Doppler, Tailscale, automatic security updates; a
