@@ -88,6 +88,9 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
 ## Gotchas
 
 - The Claude login lasts about four weeks: renew it before it ends, or every session stops.
+- Run a script that calls `npx` from a file with `</dev/null`, never piped into `bash` (`curl … | bash`): `npx`
+  reads stdin and swallows the rest of the script. `my-skills.sh` piped in removed every global skill and
+  installed none. *(Source: devtools #29, 2026-12-09.)*
 - Remote Control asks once per VM to be enabled and once per app to trust the folder; `add-app.sh`
   answers both in tmux. Only one Remote Control server can serve a folder.
 - IAP SSH fails for about a minute after the VM is created.

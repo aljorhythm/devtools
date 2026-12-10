@@ -37,6 +37,9 @@ Everything else is dependent. Put the dependent parts in order.
 - Parts that would edit the **same shared file** (an index list, a skills list in `CLAUDE.md`, a lock file) are
   **not** independent. Give that edit to one part, or do it in the final integration step.
 - **One writer per branch.** Never let two agents commit to the same branch or worktree.
+- **Parts that should produce the same file** (a script every repo gets): have one part write it and the others
+  copy it verbatim, or write it yourself first and hand it out. Separate briefs give separate versions.
+  *(Source: three repos' `doc-check.sh`, written by three agents, differed until two copied the third, 2026-12-08.)*
 
 ## 5. Integrate at the end
 
