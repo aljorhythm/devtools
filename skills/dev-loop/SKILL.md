@@ -1,0 +1,49 @@
+---
+name: dev-loop
+description: "The engineering loop for an app repo: pick a work item from todo/, branch, test first, check, look, ship one commit as a PR, then keep it mergeable until the user merges. Names each step's command by convention (<app>-todo, <app>-check, <app>-e2e, <app>-tdd, <app>-preview) and when to parallelize, check PRs and wait. Use at the start of any change in an app, or when asked how work is done here."
+---
+
+# Dev loop
+
+> **Skill home / raising changes.** This skill lives in
+> [`aljorhythm/devtools` → `skills/dev-loop`](https://github.com/aljorhythm/devtools/tree/master/skills/dev-loop)
+> and is installed from there. **Raise any change as a PR to that repo.**
+
+The same loop in every app. Each app names its own commands with its prefix (`tack-check`, `yat6-check`, …);
+`<app>` below stands for it. The app's CLAUDE.md (or AGENTS.md) lists them and anything particular to the app:
+where the two differ, the app wins.
+
+## The loop
+
+0. **Skills present?** In a fresh clone or a cloud session, the pinned skills may be missing: if
+   `.claude/skills/` doesn't list them, restore them with the app's install command (`npx skills install -y`).
+1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
+   `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
+   deletes its file.
+2. **Branch** from the latest `main`: `feat/…`, `fix/…`, `test/…`, `dev/…` (tooling and docs), unless the app
+   says otherwise. **One PR per concern:** a bug found along the way gets its own branch.
+3. **Test first** with the app's TDD skill (`<app>-tdd`): a failing test at the right level, then the smallest
+   change that passes.
+4. **Check:** `<app>-check` (typecheck, lint, unit tests, as the app defines it), and `<app>-e2e` when a page or
+   endpoint changed. Format with the app's own pinned formatter, never the latest. Quote the results.
+5. **Look** with the app's preview skill (`<app>-preview`) when anything visible changed, and report anything odd,
+   related or not. UI PRs carry desktop and phone screenshots (`gather-evidence`).
+6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **Stop there: the user
+   merges.** Never push to `main`, never merge a PR, never start a prod deploy.
+7. **Keep it mergeable** until it's merged or closed:
+   - **CI** on the PR is the result that counts: wait for it on *this* commit and fix failures before handing
+     over.
+   - **Behind `main` is fine:** don't rebase just to catch up.
+   - **A conflict needs a rebase** by hand, understanding both sides, then `--force-with-lease`.
+   - **Before editing the branch again** (a fix, review feedback, a new change), pull the latest `main` into it
+     and read the skill and doc changes that landed (`ship-changes`' `pull-base.sh`).
+   - **One writer per branch:** don't push to or rebase another session's branch.
+
+## Along the way
+
+- **Several independent parts** (many repos, files or lookups)? Run them at the same time: `parallelize`.
+- **Where do my PRs stand** (checks, behind, conflicts, what's next)? `check-prs`.
+- **Waiting for a PR** to be merged, closed or reviewed: `gh event listen --resource <pr-url> --event
+  com.github.pull_request.state.changed.v1`, not a polling loop. Before amending, check it's still open.
+- **Learned something worth keeping** (a mistake and its fix, a correction)? `capture-learnings`.
+- **Secrets** live in Doppler: never print, log, commit or store a value; check presence by name.
