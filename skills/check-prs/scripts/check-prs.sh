@@ -3,7 +3,7 @@
 # Changes nothing: never rebases, pushes, comments or merges.
 # Usage: check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
 #        check-prs.sh <owner/repo> ...    # every open PR in the named repos
-# Output: grouped by repo, sorted by PR number; the same state gives the same output.
+# Output: Markdown, grouped by repo, sorted by PR number; the same state gives the same output.
 # Requires: gh (authenticated), jq.
 set -euo pipefail
 
@@ -98,26 +98,26 @@ jq -rs '
       | ([ $overlaps[] | select([.r, .n] > [($pr | rank), $pr.number]) ]) as $after
       | ($pr | conflicting) as $dirty
       | ((($pr | files) - (($pr | files) - $pr.baseFiles))) as $baseConflict
-      | "#\($pr.number) \($pr.title)\(if $pr.isDraft then " [draft]" else "" end) — \($pr.url)",
-        "  Checks:    " + (
+      | "- [#\($pr.number)](\($pr.url)) \($pr.title)\(if $pr.isDraft then " [draft]" else "" end)",
+        "  - **Checks:** " + (
           if ($pr.statusCheckRollup | length) == 0 then "none"
           elif ($fail | length) > 0 then
             "fail (" + ([ $fail[] | . + (if IN($pr.baseFailing[]) then ", also failing on \($pr.baseRefName): pipeline?" else "" end) ] | join("; ")) + ")"
           elif ($pend | length) > 0 then "pending (\($pend | list))"
           else "pass" end ),
-        "  Rebase:    " + (
+        "  - **Rebase:** " + (
           if $pr.behind == null then "unknown (could not compare with \($pr.baseRefName))"
           elif $pr.mergeStateStatus == "BEHIND" then "yes, \($pr.behind) behind \($pr.baseRefName) (the repo requires up to date)"
           elif $pr.behind > 0 then "not needed, \($pr.behind) behind \($pr.baseRefName)"
           else "no" end ),
-        "  Conflicts: " + (
+        "  - **Conflicts:** " + (
           [ (if $dirty then "yes, with \($pr.baseRefName)"
                + (if ($baseConflict | length) > 0 then " (likely: \($baseConflict | list))" else "" end)
              else "none with \($pr.baseRefName)" end),
             ($first[] | "may conflict once #\(.n) merges (both edit \(.files | list))"),
             ($after[] | "#\(.n) also edits \(.files | list) (merge this first)") ]
           | join("; ") ),
-        "  Next:      " + (
+        "  - **Next:** " + (
           [ (if $pr.isDraft then "finish the draft, mark ready" else empty end),
             (if $dirty then "resolve conflicts (hand rebase onto \($pr.baseRefName))"
              elif ($first | length) > 0 then "wait on " + ([$first[] | "#\(.n)"] | join(", ")) + ", then rebase"

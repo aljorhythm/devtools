@@ -19,20 +19,21 @@ compatibility: "Requires gh (authenticated) and jq."
 ```
 
 The no-argument default is `gh search prs --author @me --state open`. Show the user the script's output
-as it is: the format is fixed so answers look the same every time. Add a short summary after it only if
+as it is, **as Markdown, not in a code block**, so each PR's link can be clicked: the format is fixed so
+answers look the same every time. *(Source: the user couldn't click PR links in a fenced report, 2026-12-11.)* Add a short summary after it only if
 asked, or to point at the PRs that need the user (conflicts, failing checks).
 
 ## The format
 
 Grouped by repo, sorted by PR number, one block per PR:
 
-```
+```markdown
 ## owner/repo
-#24 docs: some change — https://github.com/owner/repo/pull/24
-  Checks:    pass | pending (names) | fail (names) | none
-  Rebase:    no | not needed, N behind main | yes, N behind main (the repo requires up to date)
-  Conflicts: none with main | yes, with main (likely: files); may conflict once #N merges (both edit files); #N also edits files (merge this first)
-  Next:      ready to merge | rebase: gh pr update-branch 24 --rebase --repo owner/repo | resolve conflicts (hand rebase onto main) | fix check: name | wait for checks | wait on #N, then rebase | ...
+- [#24](https://github.com/owner/repo/pull/24) docs: some change
+  - **Checks:** pass | pending (names) | fail (names) | none
+  - **Rebase:** no | not needed, N behind main | yes, N behind main (the repo requires up to date)
+  - **Conflicts:** none with main | yes, with main (likely: files); may conflict once #N merges (both edit files); #N also edits files (merge this first)
+  - **Next:** ready to merge | rebase: gh pr update-branch 24 --rebase --repo owner/repo | resolve conflicts (hand rebase onto main) | fix check: name | wait for checks | wait on #N, then rebase | ...
 ```
 
 - **Checks.** A failing check that also fails on the tip of the base branch is marked
