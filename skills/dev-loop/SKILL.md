@@ -26,8 +26,11 @@ where the two differ, the app wins.
    says otherwise. **One PR per concern:** a bug found along the way gets its own branch.
 3. **Test first** with the app's TDD skill (`<app>-tdd`): a failing test at the right level, then the smallest
    change that passes.
-4. **Check:** `<app>-check` (typecheck, lint, unit tests, as the app defines it), and `<app>-e2e` when a page or
-   endpoint changed. Format with the app's own pinned formatter, never the latest. Quote the results.
+4. **Check:** `<app>-check` (typecheck, lint, unit tests, as the app defines it). When a page or endpoint changed,
+   run only the browser specs it touches (`<app>-e2e <spec>`, where the command takes one) and leave the full
+   suite to the PR's CI. Format with the app's own pinned formatter, never the latest. Quote the results.
+   *(Source: a full suite took over 20 minutes on the remote dev VM and about 2 in CI, where every PR runs it
+   anyway; pipeline-time audit, 2026-12-13.)*
 5. **Look** with the app's preview skill (`<app>-preview`) when anything visible changed, and report anything odd,
    related or not. UI PRs carry desktop and phone screenshots (`gather-evidence`).
 6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **The user merges:** never
