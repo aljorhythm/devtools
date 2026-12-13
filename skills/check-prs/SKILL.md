@@ -1,6 +1,6 @@
 ---
 name: check-prs
-description: "Report, in one fixed format, whether each open PR is ready to merge or needs a rebase, conflict resolution, a check fixed, or another PR merged first — grouped by repo, with checks, commits behind the base branch, conflicts now and after other open PRs merge, and the next step. Read-only. Use when asked to check PR status, which PRs are ready, what's blocking my PRs, or whether PRs need rebasing."
+description: "Report, in one fixed format, whether each open PR is ready to merge or needs a rebase, conflict resolution, a check fixed, or another PR merged first — grouped by repo, with checks, commits behind the base branch, conflicts now and after other open PRs merge, and the next step. Read-only. By default it covers the session's own PRs. Use when asked to check PR status, which PRs are ready, what's blocking my PRs, or whether PRs need rebasing."
 compatibility: "Requires gh (authenticated) and jq."
 ---
 
@@ -13,15 +13,24 @@ compatibility: "Requires gh (authenticated) and jq."
 
 ## Run it
 
+By default, report **this session's PRs**: the ones it opened or pushed to. Pass them by URL or
+`owner/repo#number`; merged and closed ones are left out.
+
 ```bash
-~/.claude/skills/check-prs/scripts/check-prs.sh                    # my open PRs across GitHub
-~/.claude/skills/check-prs/scripts/check-prs.sh owner/repo [...]   # every open PR in these repos
+~/.claude/skills/check-prs/scripts/check-prs.sh <pr-url | owner/repo#n> [...]   # these PRs (the default for a session)
+~/.claude/skills/check-prs/scripts/check-prs.sh owner/repo [...]               # every open PR in these repos
+~/.claude/skills/check-prs/scripts/check-prs.sh                                # all my open PRs across GitHub
 ```
 
-The no-argument default is `gh search prs --author @me --state open`. Show the user the script's output
-as it is, **as Markdown, not in a code block**, so each PR's link can be clicked: the format is fixed so
-answers look the same every time. *(Source: the user couldn't click PR links in a fenced report, 2026-12-11.)* Add a short summary after it only if
-asked, or to point at the PRs that need the user (conflicts, failing checks).
+- **This session's PRs** unless the user asks for more ("all my PRs", a repo). If the session has none, say
+  so and offer the wider report. *(Source: the user asked for "only this session" when every open PR was
+  listed, 2026-12-09, and again for this skill's default, 2026-12-13.)*
+- **Other PRs**, in one line after the report, only if they block or conflict with this session's.
+
+Show the user the script's output as it is, **as Markdown, not in a code block**, so each PR's link can be
+clicked: the format is fixed so answers look the same every time. *(Source: the user couldn't click PR links
+in a fenced report, 2026-12-11.)* Add a short summary after it only if asked, or to point at the PRs that
+need the user (conflicts, failing checks).
 
 ## The format
 
