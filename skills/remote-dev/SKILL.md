@@ -35,6 +35,9 @@ Run from a machine with `gcloud` and Doppler logged in (a laptop, or [Cloud Shel
 - **Add an app:** add its line to the apps list, then `rebuild.sh apps <app>`.
 - **Global skills:** `PROJECT=<id> scripts/rebuild.sh skills` reinstalls devtools' `my-skills.sh` for `dev`
   (bootstrap does it too), so every app session has `ship-changes`, `check-prs`, `parallelize`, ….
+- **Service file changed:** `PROJECT=<id> scripts/rebuild.sh services` installs `claude-rc@.service` and restarts
+  every app's service. Live sessions drop (work is on pushed branches); new ones start with the new settings.
+  *(Source: devtools #39 changed the service, and there was no command to apply it, 2026-12-13.)*
 - **Health:** `PROJECT=<id> scripts/rebuild.sh health`: services, Claude, GitHub and Tailscale logins,
   memory, disk, and whether a reboot is pending.
 - Defaults: `NAME=dev`, `ZONE=asia-southeast1-b`, `MACHINE=e2-medium`, `DISK_GB=50`.
