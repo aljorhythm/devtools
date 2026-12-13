@@ -30,9 +30,23 @@ where the two differ, the app wins.
    endpoint changed. Format with the app's own pinned formatter, never the latest. Quote the results.
 5. **Look** with the app's preview skill (`<app>-preview`) when anything visible changed, and report anything odd,
    related or not. UI PRs carry desktop and phone screenshots (`gather-evidence`).
-6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **Stop there: the user
-   merges.** Never push to `main`, never merge a PR, never start a prod deploy.
-7. **Keep it mergeable** until it's merged or closed:
+6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **The user merges:** never
+   push to `main`, never merge a PR, never start a prod deploy.
+7. **Listen, don't stop.** Opening the PR isn't the end of the item. Right after, listen to its events in the
+   background, then read the PR once (events from before the listener started are missed):
+
+   ```bash
+   gh event listen --resource <pr-url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.review.submitted.v1
+   ```
+
+   It exits after one event: read the PR, act, and listen again.
+   - **Merged:** sync (step 0), say so, and pick the next item.
+   - **Checks failed, a conflict, a review:** fix it as below, push, listen again.
+   - **Closed without merging:** say so and stop.
+
+   *(Source: sessions opened a PR and sat waiting until the user came back to tell them it had merged,
+   2026-12-13.)*
+8. **Keep it mergeable** until it's merged or closed:
    - **CI** on the PR is the result that counts: wait for it on *this* commit and fix failures before handing
      over.
    - **Behind `main` is fine:** don't rebase just to catch up.
