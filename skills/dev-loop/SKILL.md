@@ -15,8 +15,10 @@ where the two differ, the app wins.
 
 ## The loop
 
-0. **Skills present?** In a fresh clone or a cloud session, the pinned skills may be missing: if
-   `.claude/skills/` doesn't list them, restore them with the app's install command (`npx skills install -y`).
+0. **Sync first**, at the start of every item: `git switch main && git pull --ff-only`, then the app's skills
+   install command (`npx skills install -y`). A checkout left on a merged branch keeps its old lock, so new or
+   updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
+   `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
 1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
    `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
    deletes its file.
