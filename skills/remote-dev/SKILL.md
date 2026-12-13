@@ -93,6 +93,10 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
   installed none. *(Source: devtools #29, 2026-12-09.)*
 - Remote Control asks once per VM to be enabled and once per app to trust the folder; `add-app.sh`
   answers both in tmux. Only one Remote Control server can serve a folder.
+- `doppler run` exports `DOPPLER_PROJECT`/`DOPPLER_CONFIG`, which beat an app's `doppler.yaml`: the service, the
+  `claude` wrapper and `add-app.sh`'s `doppler setup` unset them, or a session's plain `doppler run` reads
+  `remote-dev` and the app's secrets look missing. *(Source: yat6-me #115, `yat6-secrets-check` said the Cloudinary
+  keys were missing on the VM, 2026-12-13.)*
 - IAP SSH fails for about a minute after the VM is created.
 - Long installs over one SSH connection drop after about half an hour: they run in tmux on the VM.
 - mise in `.bashrc` doesn't reach systemd or scripts: the shims go on `PATH` in `.profile`. Root can't use

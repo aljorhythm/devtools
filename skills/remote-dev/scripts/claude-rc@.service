@@ -11,7 +11,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/work/%i
 Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/doppler run -p remote-dev -c dev --no-check-version -- %h/.local/bin/claude remote-control --name %i --spawn worktree --permission-mode auto
+ExecStart=/usr/bin/doppler run -p remote-dev -c dev --no-check-version -- /usr/bin/env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT %h/.local/bin/claude remote-control --name %i --spawn worktree --permission-mode auto
 Restart=always
 RestartSec=15
 
