@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Read-only status report of open pull requests: checks, rebase, conflicts, next step.
 # Changes nothing: never rebases, pushes, comments or merges.
-# Usage: check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
-#        check-prs.sh <owner/repo> ...    # every open PR in the named repos
+# Usage: check-prs.sh <pr> ...            # these PRs: a PR URL or owner/repo#number (an agent: its session's PRs)
+#        check-prs.sh <owner/repo> ...    # every open PR in the named repos (may be mixed with PRs)
+#        check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
 # Output: Markdown, grouped by repo, sorted by PR number; the same state gives the same output.
 # Requires: gh (authenticated), jq.
 set -euo pipefail
@@ -15,8 +16,14 @@ if [[ $# -eq 0 ]]; then
   gh search prs --author @me --state open --limit 200 --json repository,number \
     --jq '.[] | "\(.repository.nameWithOwner)\t\(.number)"'
 else
-  for repo in "$@"; do
-    gh pr list --repo "$repo" --state open --limit 200 --json number --jq ".[] | \"$repo\t\(.number)\""
+  for arg in "$@"; do
+    if [[ "$arg" =~ ^(https://github\.com/)?([^/#]+/[^/#]+)(/pull/|#)([0-9]+)/?$ ]]; then
+      # A single PR, if it's still open (a merged or closed one is left out).
+      gh pr view "${BASH_REMATCH[4]}" --repo "${BASH_REMATCH[2]}" --json state \
+        --jq "select(.state == \"OPEN\") | \"${BASH_REMATCH[2]}\t${BASH_REMATCH[4]}\"" 2>/dev/null
+    else
+      gh pr list --repo "$arg" --state open --limit 200 --json number --jq ".[] | \"$arg\t\(.number)\""
+    fi
   done
 fi | sort -t$'\t' -k1,1 -k2,2n -u > "$TMP/prs"
 
