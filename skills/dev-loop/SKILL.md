@@ -19,6 +19,14 @@ where the two differ, the app wins.
    install command (`npx skills install -y`). A checkout left on a merged branch keeps its old lock, so new or
    updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
    `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
+   A SessionStart hook says when to: `scripts/session-start-hook.sh` tells a new or resumed session that its branch's
+   PR has merged or closed, or that the default branch is behind, and silently passes otherwise. Each repo wires it
+   in its committed `.claude/settings.json`:
+
+   ```json
+   { "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "timeout": 30,
+     "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/session-start-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" || true" }] }] } }
+   ```
 1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
    `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
    deletes its file.
