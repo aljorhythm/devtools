@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Claude Code hooks that make the dev loop's step 7 ("Listen, don't stop") happen every time, not only when
+# remembered. Wire it in a repo's .claude/settings.json (see this skill's SKILL.md):
+#
+#   pr-listen-hook.sh opened   PostToolUse on Bash: right after `gh pr create`, says to start the listener now
+#   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
+#                              repo (any worktree), has no `gh event listen` running for it
+#
+# The listener wakes the session on a merge, a close, a review, a conflict, or the checks finishing (so it covers
+# waiting for CI too). Reads the hook's JSON on stdin; prints the hook's JSON answer; never fails the tool call.
+set -uo pipefail
+
+EVENTS=com.github.pull_request.state.changed.v1,com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.review.submitted.v1
+listen_cmd() { echo "gh event listen --resource $1 --event $EVENTS"; }
+listening() { pgrep -f "event listen --resource $1( |\$)" >/dev/null 2>&1; }
+say() { jq -nc --arg event "$1" --arg text "$2" '{hookSpecificOutput: {hookEventName: $event, additionalContext: $text}}'; }
+
+input=$(cat)
+command -v jq >/dev/null && command -v gh >/dev/null || exit 0
+
+case "${1:-}" in
+opened)
+  cmd=$(jq -r '.tool_input.command // ""' <<<"$input")
+  [[ "$cmd" == *"gh pr create"* ]] || exit 0
+  url=$(jq -r '[.tool_response.stdout?, .tool_response.output?, (.tool_response | strings)] | map(select(. != null)) | join("\n")' <<<"$input" \
+    | grep -oE 'https://github\.com/[^/ ]+/[^/ ]+/pull/[0-9]+' | tail -n 1)
+  [ -n "$url" ] || exit 0
+  listening "$url" && exit 0
+  say PostToolUse "PR opened: $url. Now start its listener in the background (Bash with run_in_background), then read the PR once: $(listen_cmd "$url"). It exits on the first event: read the PR, act (merged: sync and pick the next item; checks failed, conflict, review: fix and push), and listen again."
+  ;;
+stop)
+  # asked once already this turn: let it stop rather than loop
+  [ "$(jq -r '.stop_hook_active // false' <<<"$input")" = true ] && exit 0
+  dir=$(jq -r '.cwd // empty' <<<"$input"); dir=${dir:-$PWD}
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+  branches=$(git -C "$dir" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
+  [ -n "$branches" ] || exit 0
+  prs=$(cd "$dir" && gh pr list --author @me --state open --limit 50 --json url,headRefName 2>/dev/null) || exit 0
+  missing=()
+  while IFS=$'\t' read -r url branch; do
+    [ -n "$url" ] || continue
+    grep -qxF "$branch" <<<"$branches" || continue
+    listening "$url" || missing+=("$url")
+  done < <(jq -r '.[] | [.url, .headRefName] | @tsv' <<<"$prs")
+  [ ${#missing[@]} -eq 0 ] && exit 0
+  cmds=$(for u in "${missing[@]}"; do echo "  $(listen_cmd "$u")"; done)
+  jq -nc --arg r "Open PRs without a listener: ${missing[*]}. Don't stop and wait: start one listener per PR in the background (Bash with run_in_background), then read each PR once:
+$cmds
+Each exits on its first event (merged, closed, review, conflict, checks done): read the PR, act, and listen again. If you're not the session working on one of these, say so and stop." '{decision: "block", reason: $r}'
+  ;;
+*) echo "usage: pr-listen-hook.sh opened|stop  (hook JSON on stdin)" >&2; exit 0 ;;
+esac
