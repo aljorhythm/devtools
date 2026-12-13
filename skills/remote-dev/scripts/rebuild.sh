@@ -5,6 +5,8 @@
 #   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps my-app  # add or reinstall one app
 #   PROJECT=<gcp project> ./rebuild.sh health                   # services, logins, disk and memory
 #   PROJECT=<gcp project> ./rebuild.sh skills                   # reinstall the global skills (my-skills.sh)
+#   PROJECT=<gcp project> ./rebuild.sh services                 # install claude-rc@.service and restart every app's
+#                                                               # service: live sessions drop
 # Steps that need you: the Claude login (one browser approval), between the first two runs.
 set -euo pipefail
 : "${PROJECT:?set PROJECT}"
@@ -39,8 +41,16 @@ skills)
   # From a file, with no stdin: piped into bash, the first npx reads the rest of the script and nothing installs.
   vm "sudo -iu dev bash -c 'curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh -o ~/.my-skills.sh && cd ~ && ~/.local/bin/mise exec -- bash ~/.my-skills.sh </dev/null >~/.my-skills.log 2>&1 || tail -20 ~/.my-skills.log'; echo 'global skills:'; sudo -iu dev ls ~dev/.claude/skills"
   exit ;;
+services)
+  # After changing claude-rc@.service. Restarting ends every live Remote Control session; work is on pushed branches.
+  copy "$HERE/claude-rc@.service"
+  vm 'sudo install -o dev -g dev -m 644 /tmp/claude-rc@.service ~dev/.config/systemd/user/claude-rc@.service
+      u="sudo -iu dev XDG_RUNTIME_DIR=/run/user/$(id -u dev) systemctl --user"
+      $u daemon-reload && $u restart "claude-rc@*" && sleep 5
+      $u list-units "claude-rc@*" --no-legend --plain | awk "{print \"  \" \$1, \$3, \$4}"'
+  exit ;;
 "") ;;
-*) echo "usage: $0 [apps [app] | health | skills]" >&2; exit 1 ;;
+*) echo "usage: $0 [apps [app] | health | skills | services]" >&2; exit 1 ;;
 esac
 
 apps_file
