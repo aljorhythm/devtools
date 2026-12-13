@@ -69,7 +69,7 @@ sudo -iu "$DEV" bash -c 'mkdir -p ~/.claude; f=~/.claude/settings.json; [ -f $f 
 # Terminal sessions get GitHub access from Doppler too, in memory only, like the services
 grep -q 'remote-dev: GitHub' "/home/$DEV/.bashrc" || cat >> "/home/$DEV/.bashrc" <<'RC'
 # remote-dev: GitHub access from Doppler, in memory only (like the Remote Control services)
-claude() { doppler run -p remote-dev -c dev --no-check-version -- "$(type -P claude)" "$@"; }
+claude() { doppler run -p remote-dev -c dev --no-check-version -- env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT "$(type -P claude)" "$@"; }
 gh() { doppler run -p remote-dev -c dev --no-check-version -- "$(type -P gh)" "$@"; }
 RC
 

@@ -16,7 +16,8 @@ grep -vE '^\s*(#|$)' "$LIST" | while IFS='|' read -r repo install; do
   [ -d "$dir" ] || gh repo clone "$repo" "$dir" -- -q
   cd "$dir"
   { [ -f mise.toml ] || [ -f .mise.toml ]; } && mise trust -q || true
-  [ -f doppler.yaml ] && { doppler setup --no-interactive --no-check-version >/dev/null 2>&1 || true; }
+  # Unset what the surrounding `doppler run` exports, or setup links the folder to remote-dev, not doppler.yaml's project.
+  [ -f doppler.yaml ] && { env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT doppler setup --no-interactive --no-check-version >/dev/null 2>&1 || true; }
   if [ -n "$install" ]; then
     bash -lc "cd '$dir' && $install" > "/tmp/install-$app.log" 2>&1 < /dev/null \
       || { echo "   install failed: see /tmp/install-$app.log"; continue; }
