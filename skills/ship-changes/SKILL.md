@@ -219,6 +219,10 @@ gh pr edit --add-assignee @me  # Update existing
 # Use web interface or platform-specific CLI
 ```
 
+If `gh pr create` says "you must first push the current branch" right after a push that succeeded (seen from a
+shallow clone), name the branch: `gh pr create --head <branch> --repo <owner/repo> …`. *(Source: aljorhythm/devtools
+#49, 2026-12-14.)*
+
 **Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to merge,
 use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
 
