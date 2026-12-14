@@ -87,6 +87,11 @@ you're about to follow.
 Read any skill or doc change it flags before editing. *(Source: the user, after requiring branches to be up to
 date was turned off in every repo, 2026-12-09.)*
 
+**A PR stacked on another conflicts once that one is rebase-merged:** the base's commits land on the target with
+new hashes, and the stacked branch still carries the old ones. Replay only its own commits:
+`git rebase --onto origin/<target> <the base PR's old head>`, then `--force-with-lease`. *(Source: a private app's
+stacked PR went "dirty" when the PR under it merged; the `--onto` rebase was clean, 2026-12-14.)*
+
 ### 2. Check Current State
 
 ```bash
