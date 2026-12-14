@@ -16,8 +16,8 @@ where the two differ, the app wins.
 ## The loop
 
 0. **Sync first**, at the start of every item: `git switch main && git pull --ff-only`, then the app's skills
-   install command (`npx skills install -y`). A checkout left on a merged branch keeps its old lock, so new or
-   updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
+   install command (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`). A checkout left
+   on a merged branch keeps its old lock, so new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
    `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
    A SessionStart hook says when to: `scripts/session-start-hook.sh` tells a new or resumed session that its branch's
    PR has merged or closed, or that the default branch is behind, and silently passes otherwise. Each repo wires it

@@ -19,11 +19,11 @@ default=${default:-main}
 branch=$(git -C "$dir" branch --show-current)
 [ -n "$branch" ] || exit 0
 
-sync="git switch $default && git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install -y)"
+sync="git switch $default && git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)"
 note=""
 if [ "$branch" = "$default" ]; then
   behind=$(git -C "$dir" rev-list --count "HEAD..origin/$default" 2>/dev/null || echo 0)
-  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin. Before new work: git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install -y)."
+  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin. Before new work: git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)."
 elif command -v gh >/dev/null; then
   pr=$(cd "$dir" && gh pr view "$branch" --json number,state -q '"\(.state) #\(.number)"' 2>/dev/null || true)
   case "$pr" in
