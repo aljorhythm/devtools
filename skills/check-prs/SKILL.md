@@ -14,7 +14,8 @@ compatibility: "Requires gh (authenticated) and jq."
 ## Run it
 
 By default, report **this session's PRs**: the ones it opened or pushed to. Pass them by URL or
-`owner/repo#number`; merged and closed ones are left out.
+`owner/repo#number`; merged and closed ones are left out of the report, and listed after it in one line each.
+*(Source: a report on three PRs showed one, the other two having merged, 2026-12-14.)*
 
 ```bash
 ~/.claude/skills/check-prs/scripts/check-prs.sh <pr-url | owner/repo#n> [...]   # these PRs (the default for a session)

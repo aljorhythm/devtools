@@ -18,14 +18,23 @@ if [[ $# -eq 0 ]]; then
 else
   for arg in "$@"; do
     if [[ "$arg" =~ ^(https://github\.com/)?([^/#]+/[^/#]+)(/pull/|#)([0-9]+)/?$ ]]; then
-      # A single PR, if it's still open (a merged or closed one is left out).
-      gh pr view "${BASH_REMATCH[4]}" --repo "${BASH_REMATCH[2]}" --json state \
-        --jq "select(.state == \"OPEN\") | \"${BASH_REMATCH[2]}\t${BASH_REMATCH[4]}\"" 2>/dev/null
+      # A single PR, if it's still open; a merged or closed one gets a line of its own after the report.
+      state=$(gh pr view "${BASH_REMATCH[4]}" --repo "${BASH_REMATCH[2]}" --json state --jq .state 2>/dev/null || true)
+      if [[ "$state" == OPEN ]]; then
+        printf '%s\t%s\n' "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]}"
+      elif [[ -n "$state" ]]; then
+        printf -- '- %s#%s is %s, so it is left out.\n' "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]}" \
+          "$(tr '[:upper:]' '[:lower:]' <<<"$state")" >> "$TMP/not-open"
+      fi
     else
       gh pr list --repo "$arg" --state open --limit 200 --json number --jq ".[] | \"$arg\t\(.number)\""
     fi
   done
 fi | sort -t$'\t' -k1,1 -k2,2n -u > "$TMP/prs"
+
+# Named PRs that aren't open, said once at the end so a short report doesn't look like a missing PR.
+not_open() { [[ ! -s "$TMP/not-open" ]] || cat "$TMP/not-open"; }
+trap 'not_open; rm -rf "$TMP"' EXIT
 
 if [[ ! -s "$TMP/prs" ]]; then
   echo "No open PRs."
