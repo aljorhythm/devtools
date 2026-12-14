@@ -136,6 +136,25 @@ await page.addInitScript(() => {
 > may key members by `userId`/`roomMemberId` with a nested `avatar` object and
 > fetch `/api/rooms/:id/me` before the room renders.
 
+### States the fixtures can't reach
+
+An error, empty or loading state that the fixture data never produces still gets screenshots: force it. Let the
+real request go through, change its answer, and capture what the page draws:
+
+```js
+await page.route('**/insights.json', async (route) => {
+  const res = await route.fetch()                 // the real answer from the running build
+  const json = await res.json()
+  delete json.view.charts.metrics[Object.keys(json.view.charts.metrics)[0]]  // break one part on purpose
+  await route.fulfill({ response: res, json })
+})
+```
+
+The path and the change are illustrative; break whatever makes your state appear. Say in the PR what you changed
+and why, so a reviewer knows the state was forced. A state the tests reach but the fixtures don't is no reason to
+skip the screenshots. *(Source: a private app's PR, where an error screen first shipped with "unit tests show it"
+instead of screenshots, 2026-12-14.)*
+
 ## Uploading and adding to the PR
 
 Credentials come from **Doppler**, injected per call with `doppler run --`. Never type a key or secret into a
