@@ -44,6 +44,9 @@ where the two differ, the app wins.
    anyway; pipeline-time audit, 2026-12-13.)*
 5. **Look** with the app's preview skill (`<app>-preview`) when anything visible changed, and report anything odd,
    related or not. UI PRs carry desktop and phone screenshots (`gather-evidence`).
+   A state the fixtures can't reach (an error, an empty or loading state) is no exception: force it with
+   `page.route()` and say in the PR what you forced. *(Source: a private app's PR, an error screen shipped first
+   without screenshots, 2026-12-14.)*
 6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **The user merges:** never
    push to `main`, never merge a PR, never start a prod deploy.
 7. **Listen, don't stop.** Opening the PR isn't the end of the item. Right after, listen to its events in the
