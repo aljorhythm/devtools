@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook for the dev loop's step 0 ("Sync first"): tells a new or resumed session when its
-# checkout is stale, so it syncs before starting work. Wire it in a repo's .claude/settings.json (see SKILL.md).
+# Claude Code SessionStart hook for the dev loop's step 0 ("Sync first"): brings a new or resumed session up to
+# trunk before it starts work. Wire it in a repo's .claude/settings.json (see SKILL.md).
 #
-# - On a branch whose PR has merged or closed: switch to the default branch and pull.
-# - On the default branch, behind origin: pull.
-# Either way, then the repo's skills install, so new or updated skills arrive. Says nothing when all is current.
+# - No commits of its own and nothing uncommitted (the default branch, or a new session's worktree branch), behind
+#   origin: fast-forwards it to origin's default branch, since nothing can be lost, and says what to do about what
+#   changed (skills, dependencies, agent docs).
+# - On a branch whose PR has merged or closed: says to switch to the default branch and pull.
+# Says nothing when all is current. Never stashes, resets or discards.
 # Reads the hook's JSON on stdin; prints the hook's JSON answer; never blocks the session.
 set -uo pipefail
 
@@ -21,9 +23,25 @@ branch=$(git -C "$dir" branch --show-current)
 
 sync="git switch $default && git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)"
 note=""
-if [ "$branch" = "$default" ]; then
-  behind=$(git -C "$dir" rev-list --count "HEAD..origin/$default" 2>/dev/null || echo 0)
-  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin. Before new work: git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)."
+head=$(git -C "$dir" rev-parse HEAD)
+behind=$(git -C "$dir" rev-list --count "HEAD..origin/$default" 2>/dev/null || echo 0)
+if [ "$behind" -gt 0 ] && git -C "$dir" merge-base --is-ancestor HEAD "origin/$default" \
+   && [ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
+  # No commits of its own and nothing uncommitted: a fast-forward loses nothing, so do it rather than ask.
+  if err=$(git -C "$dir" merge -q --ff-only "origin/$default" 2>&1); then
+    changed=$(git -C "$dir" diff --name-only "$head" HEAD)
+    todo=""
+    grep -qx 'skills-lock.json' <<<"$changed" && todo+=" Skills changed: run the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)."
+    grep -qE '(^|/)(package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|mise\.toml|\.nvmrc)$' <<<"$changed" \
+      && todo+=" Dependencies changed: run the repo's <app>-install."
+    docs=$(grep -E '(^|/)(CLAUDE\.md|AGENTS\.md|development\.md)$|^\.claude/settings\.json$' <<<"$changed" | paste -sd, - | sed 's/,/, /g')
+    [ -n "$docs" ] && todo+=" Agent docs changed since this session loaded them: re-read $docs."
+    note="Synced $branch to origin/$default: it was $behind commits behind.${todo}"
+  else
+    note="$branch is $behind commits behind origin/$default and couldn't fast-forward (${err%%$'\n'*}). Before new work: sync it by hand."
+  fi
+elif [ "$branch" = "$default" ]; then
+  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin, with local changes or commits. Before new work: sync it by hand (git pull --ff-only once it's clean)."
 elif command -v gh >/dev/null; then
   pr=$(cd "$dir" && gh pr view "$branch" --json number,state -q '"\(.state) #\(.number)"' 2>/dev/null || true)
   case "$pr" in
