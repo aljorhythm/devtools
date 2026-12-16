@@ -35,6 +35,10 @@ Run from a machine with `gcloud` and Doppler logged in (a laptop, or [Cloud Shel
 - **Add an app:** add its line to the apps list, then `rebuild.sh apps <app>`.
 - **Global skills:** `PROJECT=<id> scripts/rebuild.sh skills` reinstalls devtools' `my-skills.sh` for `dev`
   (bootstrap does it too), so every app session has `ship-changes`, `check-prs`, `parallelize`, ….
+- **Sync every app:** `PROJECT=<id> scripts/rebuild.sh sync` runs `sync-trunk --all` on the VM: each checkout in
+  `~/work` moves to its trunk where that's safe (fast-forward, or off a merged branch), installs only the
+  dependencies and skills that changed, and the global skills are reinstalled. Prints one report block per app.
+  *(Source: tack and sedapp's checkouts sat stale on the VM, 2026-12-11.)*
 - **Service file changed:** `PROJECT=<id> scripts/rebuild.sh services` installs `claude-rc@.service` and restarts
   every app's service. Live sessions drop (work is on pushed branches); new ones start with the new settings.
   *(Source: devtools #39 changed the service, and there was no command to apply it, 2026-12-13.)*
