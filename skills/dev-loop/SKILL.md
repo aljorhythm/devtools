@@ -22,13 +22,20 @@ where the two differ, the app wins.
    **In a worktree**, `main` is checked out elsewhere and `git switch main` fails: `git fetch origin main`, then
    branch from `origin/main` (`git switch -c <branch> origin/main`). *(Source: a private app's worktree sessions,
    2026-12-14.)*
-   A SessionStart hook says when to: `scripts/session-start-hook.sh` tells a new or resumed session that its branch's
-   PR has merged or closed, or that the default branch is behind, and silently passes otherwise. Each repo wires it
-   in its committed `.claude/settings.json`:
+   A SessionStart hook does most of it: `scripts/session-start-hook.sh` fast-forwards a session that has no commits
+   of its own and nothing uncommitted (the default branch, or a new session's worktree branch) to `origin`'s default
+   branch, and says what changed that needs a step: the skills install, the app's install, agent docs to re-read.
+   On a branch whose PR merged or closed, it says to switch. Otherwise it passes silently. *(Source: the hook only
+   covered the default branch and merged PRs, so a new Remote Control session's worktree branch, taken from the
+   served checkout, was never synced; devtools #54, 2026-12-20.)* Each
+   repo wires it in its committed `.claude/settings.json`. A new session's worktree has no `.claude/skills/` (it's
+   git-ignored, and Remote Control's worktrees don't copy it), so each hook command falls back to the main
+   checkout's installed copy. *(Source: a sedapp session worktree on the remote dev VM had no skills, so none of these
+   hooks ran there; devtools #54, 2026-12-20.)*
 
    ```json
    { "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "timeout": 30,
-     "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/session-start-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" || true" }] }] } }
+     "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/session-start-hook.sh\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/dev-loop/scripts/session-start-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" || true" }] }] } }
    ```
 1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
    `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
@@ -73,9 +80,9 @@ where the two differ, the app wins.
    {
      "hooks": {
        "PostToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "timeout": 10,
-         "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" opened || true" }] }],
+         "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" opened || true" }] }],
        "Stop": [{ "hooks": [{ "type": "command", "timeout": 20,
-         "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" stop || true" }] }]
+         "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" stop || true" }] }]
      }
    }
    ```
