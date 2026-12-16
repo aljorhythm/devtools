@@ -15,13 +15,16 @@ where the two differ, the app wins.
 
 ## The loop
 
-0. **Sync first**, at the start of every item: `git switch main && git pull --ff-only`, then the app's skills
-   install command (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`). A checkout left
-   on a merged branch keeps its old lock, so new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
-   `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
+0. **Sync first**, at the start of every item, with `sync-trunk`: it fast-forwards `main` (or leaves a merged
+   branch for it), installs dependencies and skills only if they changed, and reports what landed: read its
+   **Needs action** and updated skills before starting. A checkout left on a merged branch keeps its old lock,
+   so new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79
+   without `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
+   Without the skill: `git switch main && git pull --ff-only`, then the app's skills install
+   (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`).
    **In a worktree**, `main` is checked out elsewhere and `git switch main` fails: `git fetch origin main`, then
-   branch from `origin/main` (`git switch -c <branch> origin/main`). *(Source: a private app's worktree sessions,
-   2026-12-14.)*
+   branch from `origin/main` (`git switch -c <branch> origin/main`); sync-trunk does the same. *(Source: a private
+   app's worktree sessions, 2026-12-14.)*
    A SessionStart hook says when to: `scripts/session-start-hook.sh` tells a new or resumed session that its branch's
    PR has merged or closed, or that the default branch is behind, and silently passes otherwise. Each repo wires it
    in its committed `.claude/settings.json`:

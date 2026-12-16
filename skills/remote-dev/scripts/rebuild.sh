@@ -5,6 +5,8 @@
 #   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps my-app  # add or reinstall one app
 #   PROJECT=<gcp project> ./rebuild.sh health                   # services, logins, disk and memory
 #   PROJECT=<gcp project> ./rebuild.sh skills                   # reinstall the global skills (my-skills.sh)
+#   PROJECT=<gcp project> ./rebuild.sh sync                     # every app's checkout to its trunk, installing what
+#                                                               # changed, and the global skills (sync-trunk)
 #   PROJECT=<gcp project> ./rebuild.sh services                 # install claude-rc@.service and restart every app's
 #                                                               # service: live sessions drop
 # Steps that need you: the Claude login (one browser approval), between the first two runs.
@@ -41,6 +43,14 @@ skills)
   # From a file, with no stdin: piped into bash, the first npx reads the rest of the script and nothing installs.
   vm "sudo -iu dev bash -c 'curl -fsSL https://raw.githubusercontent.com/aljorhythm/devtools/master/my-skills.sh -o ~/.my-skills.sh && cd ~ && ~/.local/bin/mise exec -- bash ~/.my-skills.sh </dev/null >~/.my-skills.log 2>&1 || tail -20 ~/.my-skills.log'; echo 'global skills:'; sudo -iu dev ls ~dev/.claude/skills"
   exit ;;
+sync)
+  # sync-trunk over every checkout in ~dev/work, as dev, with GitHub access from Doppler. In tmux on the VM, since
+  # installs can outlast one SSH connection; the report is printed when it finishes.
+  vm "sudo -iu dev tmux new-session -d -s sync-trunk 'doppler run -p remote-dev -c dev --no-check-version -- bash ~/.claude/skills/sync-trunk/scripts/sync-trunk.sh --all ~/work --global-skills > /tmp/sync-trunk.md 2>&1'"
+  echo "syncing every app on the VM…"
+  until vm 'sudo -iu dev tmux has-session -t sync-trunk 2>/dev/null || echo done' 2>/dev/null | grep -q done; do sleep 20; done
+  vm 'cat /tmp/sync-trunk.md'
+  exit ;;
 services)
   # After changing claude-rc@.service. Restarting ends every live Remote Control session; work is on pushed branches.
   copy "$HERE/claude-rc@.service"
@@ -50,7 +60,7 @@ services)
       $u list-units "claude-rc@*" --no-legend --plain | awk "{print \"  \" \$1, \$3, \$4}"'
   exit ;;
 "") ;;
-*) echo "usage: $0 [apps [app] | health | skills | services]" >&2; exit 1 ;;
+*) echo "usage: $0 [apps [app] | health | skills | sync | services]" >&2; exit 1 ;;
 esac
 
 apps_file

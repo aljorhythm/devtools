@@ -4,7 +4,7 @@
 #
 # - On a branch whose PR has merged or closed: switch to the default branch and pull.
 # - On the default branch, behind origin: pull.
-# Either way, then the repo's skills install, so new or updated skills arrive. Says nothing when all is current.
+# Either way it points at sync-trunk, which also installs what changed, so new or updated skills arrive. Says nothing when all is current.
 # Reads the hook's JSON on stdin; prints the hook's JSON answer; never blocks the session.
 set -uo pipefail
 
@@ -19,11 +19,11 @@ default=${default:-main}
 branch=$(git -C "$dir" branch --show-current)
 [ -n "$branch" ] || exit 0
 
-sync="git switch $default && git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)"
+sync="run sync-trunk (or: git switch $default && git pull --ff-only, then the repo's skills install: its <app>-install or npx skills install --frozen-lockfile)"
 note=""
 if [ "$branch" = "$default" ]; then
   behind=$(git -C "$dir" rev-list --count "HEAD..origin/$default" 2>/dev/null || echo 0)
-  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin. Before new work: git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)."
+  [ "$behind" -gt 0 ] && note="This checkout's $default is $behind commits behind origin. Before new work: $sync."
 elif command -v gh >/dev/null; then
   pr=$(cd "$dir" && gh pr view "$branch" --json number,state -q '"\(.state) #\(.number)"' 2>/dev/null || true)
   case "$pr" in
