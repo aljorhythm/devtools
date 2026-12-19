@@ -64,7 +64,8 @@ NODE_BIN="$(sudo -iu "$DEV" mise where node)/bin"
 PATH="$NODE_BIN:$PATH" npx -y playwright install-deps chromium webkit
 
 # Sessions run in auto mode: Claude acts without asking, with a safety check on risky actions
-sudo -iu "$DEV" bash -c 'mkdir -p ~/.claude; f=~/.claude/settings.json; [ -f $f ] || echo {} > $f; jq ".permissions.defaultMode = \"auto\" | .permissions.allow = ((.permissions.allow // []) + [\"Bash(git push --no-verify:*)\",\"Bash(git push --force-with-lease --no-verify:*)\"] | unique)" $f > $f.new && mv $f.new $f'
+# Not `sudo -i … bash -c '…'`: the login shell expands $f before the inner bash sets it (it broke on Hetzner).
+sudo -u "$DEV" -H bash -c 'cd ~ && mkdir -p .claude && f=.claude/settings.json && { [ -f $f ] || echo {} > $f; } && jq ".permissions.defaultMode = \"auto\" | .permissions.allow = ((.permissions.allow // []) + [\"Bash(git push --no-verify:*)\",\"Bash(git push --force-with-lease --no-verify:*)\"] | unique)" $f > $f.new && mv $f.new $f'
 
 # Terminal sessions get GitHub access from Doppler too, in memory only, like the services
 grep -q 'remote-dev: GitHub' "/home/$DEV/.bashrc" || cat >> "/home/$DEV/.bashrc" <<'RC'
