@@ -76,12 +76,20 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
 - `add-app.sh <list> [app]` (as `dev`): clone, `mise trust`, `doppler setup`, the app's install command,
   restore tracked files installs rewrite, answer the folder-trust prompt once, start the service.
 - `claude-rc@.service`: runs under `doppler run`, so sessions get `GH_TOKEN` in memory only;
-  `--spawn worktree --permission-mode auto`; restarts on exit.
+  `--spawn worktree --permission-mode ${RC_PERMISSION_MODE}` (default `auto`), named `<app>${RC_NAME_SUFFIX}`
+  (default no suffix); restarts on exit.
 
 ## Sessions behave the same from the app and a terminal
 
 - **Auto mode:** the service passes `--permission-mode auto`; `~/.claude/settings.json` sets the same
   default for terminal sessions. `defaultMode` in settings alone doesn't reach Remote Control sessions.
+- **Another mode for one app:** `permission-mode=<mode>` on its line in the apps list (see
+  [apps.example.txt](apps.example.txt)), then `rebuild.sh apps <app>`. add-app.sh writes
+  `claude-rc@<app>.service.d/permission-mode.conf` and restarts the service if the mode changed (live sessions
+  drop); taking the option off goes back to `auto`. `bypassPermissions` skips every check: use it only where the
+  sessions' Doppler and GitHub tokens can't reach production.
+- **Two servers at once:** a drop-in setting `Environment=RC_NAME_SUFFIX=-hz` in `claude-rc@.service.d/` on one
+  of them names its sessions `<app>-hz`, so the app tells them apart.
 - **GitHub:** `.bashrc` wraps `claude` and `gh` in `doppler run`. Wrap the binary's path
   (`"$(type -P claude)"`), not `command claude`: `doppler run` can't execute a shell builtin.
 - **Push past a failing pre-push hook:** auto mode refuses `git push --no-verify` unless allowed;

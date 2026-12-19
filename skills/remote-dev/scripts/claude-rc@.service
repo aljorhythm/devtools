@@ -3,6 +3,8 @@
 # Starts at boot (lingering is on) and restarts when it exits (e.g. after ~10 min without network).
 # Sessions get GH_TOKEN from Doppler remote-dev/dev at run time; nothing is stored on disk.
 # Needs, once per VM: claude login and "Enable Remote Control? y"; once per app: folder trust.
+# Per app, add-app.sh sets RC_PERMISSION_MODE from the apps list in claude-rc@<app>.service.d/permission-mode.conf.
+# Per server, a drop-in in claude-rc@.service.d can set RC_NAME_SUFFIX (e.g. -hz) to tell two servers apart in the app.
 [Unit]
 Description=Claude Code Remote Control (%i)
 After=network-online.target
@@ -11,7 +13,9 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/work/%i
 Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/doppler run -p remote-dev -c dev --no-check-version -- /usr/bin/env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT %h/.local/bin/claude remote-control --name %i --spawn worktree --permission-mode auto
+Environment=RC_PERMISSION_MODE=auto
+Environment=RC_NAME_SUFFIX=
+ExecStart=/usr/bin/doppler run -p remote-dev -c dev --no-check-version -- /usr/bin/env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT %h/.local/bin/claude remote-control --name %i${RC_NAME_SUFFIX} --spawn worktree --permission-mode ${RC_PERMISSION_MODE}
 Restart=always
 RestartSec=15
 
