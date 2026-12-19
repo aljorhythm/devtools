@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Create, rebuild and check the remote dev VM, from a machine with gcloud and Doppler logged in.
-#   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh          # create (if missing), bootstrap, connect
-#   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps     # after the Claude login: add every app
-#   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh apps my-app  # add or reinstall one app
-#   PROJECT=<gcp project> ./rebuild.sh health                   # services, logins, disk and memory
-#   PROJECT=<gcp project> ./rebuild.sh skills                   # reinstall the global skills (my-skills.sh)
-#   PROJECT=<gcp project> ./rebuild.sh services                 # install claude-rc@.service and restart every app's
-#                                                               # service: live sessions drop
+# Create, rebuild and check the remote dev server, from any machine with Doppler logged in and an SSH key on
+# your GitHub account (Hetzner), or with gcloud (Google Cloud). Which server: see target.sh.
+#   [NAME=dev-hetzner] APPS=<apps.txt> ./rebuild.sh   # Hetzner: create (if missing), bootstrap, connect
+#   PROJECT=<gcp project> APPS=<apps.txt> ./rebuild.sh # the same on Google Cloud
+#   ./rebuild.sh create                                # only create the server (skips what exists)
+#   APPS=<apps.txt> ./rebuild.sh apps [my-app]         # after the Claude login: add every app, or one
+#   ./rebuild.sh health                                # services, logins, disk and memory
+#   ./rebuild.sh skills                                # reinstall the global skills (my-skills.sh)
+#   ./rebuild.sh services                              # install claude-rc@.service and restart every app's
+#                                                      # service: live sessions drop
+#   ./rebuild.sh keys [--dry-run]                      # Hetzner: root's SSH keys := your GitHub keys
+#                                                      # (+ EXTRA_KEYS, Hetzner key names)
 # Steps that need you: the Claude login (one browser approval), between the first two runs.
 set -euo pipefail
-: "${PROJECT:?set PROJECT}"
-export NAME="${NAME:-dev}" ZONE="${ZONE:-asia-southeast1-b}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-vm() { gcloud compute ssh "$NAME" --project "$PROJECT" --zone "$ZONE" --tunnel-through-iap --quiet --command "$1" 2> >(grep -vE "NumPy|increasing_the_tcp|^WARNING: *$|^\s*$|private SSH key|Warning: Permanently added" >&2); }
-copy() { gcloud compute scp "$@" "$NAME:/tmp/" --project "$PROJECT" --zone "$ZONE" --tunnel-through-iap --quiet >/dev/null 2>&1 || { echo "copy failed" >&2; exit 1; }; }
+. "$HERE/target.sh"
 apps_file() { : "${APPS:?set APPS to your apps list}"; [ -f "$APPS" ] || { echo "no such file: $APPS" >&2; exit 1; }; }
+create() { if [ "$TARGET" = gcp ]; then "$HERE/gcp-create.sh"; else "$HERE/hetzner-create.sh"; fi; }
 
 case "${1:-}" in
 health)
@@ -49,20 +51,39 @@ services)
       $u daemon-reload && $u restart "claude-rc@*" && sleep 5
       $u list-units "claude-rc@*" --no-legend --plain | awk "{print \"  \" \$1, \$3, \$4}"'
   exit ;;
+create)
+  create
+  exit ;;
+keys)
+  # Every public key on your GitHub account, and only those, may log in as root: add a machine by adding its key
+  # to GitHub, then run this. Hetzner only (Google Cloud logs in through OS Login). Break-glass if a key is
+  # wrong: Hetzner's web console.
+  [ "$TARGET" = hetzner ] || { echo "keys: Hetzner only" >&2; exit 1; }
+  user="${GITHUB_USER:-$(doppler run -p remote-dev -c dev --no-check-version -- gh api user -q .login)}"
+  keys=$(curl -fsSL "https://github.com/$user.keys" | grep -E '^(ssh-|ecdsa-|sk-)') || { echo "no SSH keys on github.com/$user" >&2; exit 1; }
+  # Plus EXTRA_KEYS: Hetzner key names for controllers whose key isn't on GitHub (as in hetzner-create.sh).
+  for n in ${EXTRA_KEYS:-}; do keys+=$'\n'"$(hc ssh-key describe "$n" -o 'format={{.PublicKey}}')"; done
+  have=$(vm 'cat /root/.ssh/authorized_keys 2>/dev/null' | grep -E '^(ssh-|ecdsa-|sk-)' || true)
+  field2() { awk '{print $2}' | sort; }
+  echo "github.com/$user: $(wc -l <<<"$keys") key(s); add $(comm -13 <(field2 <<<"$have") <(field2 <<<"$keys") | grep -c . || true), remove $(comm -23 <(field2 <<<"$have") <(field2 <<<"$keys") | grep -c . || true)"
+  comm -23 <(field2 <<<"$have") <(field2 <<<"$keys") | while read -r k; do grep -F "$k" <<<"$have" | awk '{print "  remove: " $1 " …" substr($2, length($2) - 11) " " $3}'; done
+  [ "${2:-}" = --dry-run ] && exit 0
+  vm 'f=/root/.ssh/authorized_keys; install -d -m 700 /root/.ssh; cat > $f.new && [ -s $f.new ] && chmod 600 $f.new && mv $f.new $f && echo "root keys: $(wc -l < $f)"' <<<"$keys"
+  exit ;;
 "") ;;
-*) echo "usage: $0 [apps [app] | health | skills | services]" >&2; exit 1 ;;
+*) echo "usage: $0 [create | apps [app] | health | skills | services | keys [--dry-run]]" >&2; exit 1 ;;
 esac
 
 apps_file
-"$HERE/gcp-create.sh"
+create
 echo "waiting for SSH…"; until vm true 2>/dev/null; do sleep 10; done
 copy "$HERE/bootstrap.sh" "$HERE/claude-rc@.service"
 vm 'sudo bash /tmp/bootstrap.sh > /tmp/bootstrap.log 2>&1 && echo "bootstrap: ok" || { echo "bootstrap failed:"; tail -20 /tmp/bootstrap.log; exit 1; }'
 "$HERE/connect.sh"
 cat <<MSG
 
-Now log in to Claude on the VM (one browser approval):
-  gcloud compute ssh $NAME --project $PROJECT --zone $ZONE --tunnel-through-iap -- -t sudo -iu dev claude auth login
+Now log in to Claude on the server (one browser approval):
+  $(login_cmd) claude auth login
 Then add the apps:
-  PROJECT=$PROJECT APPS=$APPS $0 apps
+  ${PROJECT:+PROJECT=$PROJECT }${NAME:+NAME=$NAME }APPS=$APPS $0 apps
 MSG
