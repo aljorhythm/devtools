@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Run on your laptop after bootstrap.sh: hands the VM its logins, with values piped, never shown.
-#   PROJECT=<gcp project> ./connect.sh
+# Run on any controller after bootstrap.sh: hands the server its logins, with values piped, never shown.
+#   [NAME=dev-hetzner] ./connect.sh        or   PROJECT=<gcp project> ./connect.sh   (which server: target.sh)
 # - Doppler: your laptop's Doppler login, for the VM's `dev` user (the one bootstrap credential).
 # - Tailscale: joins with TAILSCALE_AUTHKEY from Doppler remote-dev/dev.
 # - GitHub: sessions get GH_TOKEN from Doppler at run time (see claude-rc@.service); gh is the git helper.
 set -euo pipefail
-: "${PROJECT:?set PROJECT}"
-NAME="${NAME:-dev}"; ZONE="${ZONE:-asia-southeast1-b}"
-vm() { gcloud compute ssh "$NAME" --project "$PROJECT" --zone "$ZONE" --tunnel-through-iap --quiet --command "$1" 2>/dev/null; }
+. "$(cd "$(dirname "$0")" && pwd)/target.sh"
 
 doppler configure get token --plain --scope / --no-check-version |
   vm 'sudo -iu dev doppler configure set token --scope / --silent --no-check-version >/dev/null && sudo -iu dev doppler me --json --no-check-version | jq -r "\"doppler: \" + .workplace.name"'

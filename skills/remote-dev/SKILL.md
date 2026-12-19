@@ -1,7 +1,7 @@
 ---
 name: remote-dev
-description: "Create, rebuild, add apps to and health-check a remote dev VM on Google Cloud that serves each app as a Claude Code Remote Control session, so you can code from the Claude phone app. Use when asked to set up, rebuild, recreate or check the remote dev VM, add an app to it, or work out why a Remote Control session is down."
-compatibility: "Requires gcloud (logged in, a project with billing), Doppler (logged in, with project remote-dev, config dev, holding TAILSCALE_AUTHKEY and GH_TOKEN) and a Claude account with Remote Control."
+description: "Create, rebuild, add apps to and health-check a remote dev server (Hetzner Cloud, or Google Cloud) that serves each app as a Claude Code Remote Control session, so you can code from the Claude phone app. Use when asked to set up, rebuild, recreate or check the remote dev VM, add an app to it, or work out why a Remote Control session is down."
+compatibility: "Requires Doppler (logged in, with project remote-dev, config dev, holding HCLOUD_TOKEN, TAILSCALE_AUTHKEY and GH_TOKEN), mise, ssh, and an SSH key on your GitHub account (Hetzner); or gcloud (Google Cloud). A Claude account with Remote Control."
 ---
 
 # Remote dev VM
@@ -10,7 +10,7 @@ compatibility: "Requires gcloud (logged in, a project with billing), Doppler (lo
 > [`aljorhythm/devtools` → `skills/remote-dev`](https://github.com/aljorhythm/devtools/tree/master/skills/remote-dev)
 > and is installed from there. **Raise any change as a PR to that repo**, not to an installed copy.
 
-One small Ubuntu VM. Each app is cloned into `~/work/<app>` and served by a `claude-rc@<app>` systemd
+One small Ubuntu server (Hetzner Cloud, or a Google Cloud VM). Each app is cloned into `~/work/<app>` and served by a `claude-rc@<app>` systemd
 service running `claude remote-control`, so it shows up as its own entry in the Claude app. Sessions run on
 the VM; the phone is the remote. Each session gets its own git worktree.
 
@@ -18,29 +18,52 @@ the VM; the phone is the remote. Each session gets its own git worktree.
 
 - **GitHub:** these scripts, and your apps list in a private repo (`APPS=<path>`, format in
   [apps.example.txt](apps.example.txt)).
-- **Doppler** project `remote-dev`, config `dev`: `TAILSCALE_AUTHKEY` (reusable) and `GH_TOKEN`.
+- **Doppler** project `remote-dev`, config `dev`: `HCLOUD_TOKEN` (Hetzner, read and write), `TAILSCALE_AUTHKEY`
+  (reusable) and `GH_TOKEN`.
 - The VM is disposable: nothing on it is the only copy. Work always goes to a pushed branch.
+
+## Control it from any machine
+
+No machine is special: anything with these can run every command, and nothing is kept on it.
+
+- **Doppler logged in.** `HCLOUD_TOKEN`, `TAILSCALE_AUTHKEY` and `GH_TOKEN` all come from `remote-dev/dev`.
+- **An SSH key on your GitHub account** (Hetzner). The server's root keys are your GitHub keys:
+  `rebuild.sh keys` syncs them, so adding a machine is adding its key to GitHub, then one run from a machine that
+  already has access. A controller whose key isn't on GitHub (an automation box) is named in `EXTRA_KEYS`, a
+  Hetzner key name. Break-glass: Hetzner's web console.
+- **git, ssh and mise.** `hcloud` runs through `mise exec hcloud@latest`, so there's nothing to install.
+- The server is found by name (`NAME`, default `dev-hetzner`) through Hetzner's API, never a stored address;
+  the apps list comes from your private repo; the scripts from devtools master.
+
+`PROJECT=<id>` switches every command to Google Cloud (SSH through IAP, see `target.sh`). *(Source: the
+Hetzner trial was run from one VM holding the only script-usable key, and the scripts knew only gcloud,
+2026-12-19.)*
 
 ## Commands
 
-Run from a machine with `gcloud` and Doppler logged in (a laptop, or [Cloud Shell](#from-the-phone-cloud-shell)):
+From `scripts/`, on any controller (above), or [Cloud Shell](#from-the-phone-cloud-shell) for Google Cloud:
 
-1. `PROJECT=<id> APPS=<apps.txt> scripts/rebuild.sh`: creates the VM if missing, bootstraps it and
+1. `APPS=<apps.txt> ./rebuild.sh`: creates the server if missing (`hetzner-create.sh`), bootstraps it and
    connects it. Safe to rerun.
-2. Log in to Claude on the VM (the one manual step, a browser approval):
-   `gcloud compute ssh dev --project <id> --zone <zone> --tunnel-through-iap -- -t sudo -iu dev claude auth login`
-3. `PROJECT=<id> APPS=<apps.txt> scripts/rebuild.sh apps`: clones and installs every app, trusts each
-   folder, and starts its service. Runs in tmux on the VM; the output is printed when it finishes.
+2. Log in to Claude on the server (the one manual step, a browser approval): the command step 1 prints,
+   `ssh -t root@<ip> sudo -iu dev claude auth login` on Hetzner.
+3. `APPS=<apps.txt> ./rebuild.sh apps`: clones and installs every app, trusts each folder, and starts its
+   service. Runs in tmux on the server; the output is printed when it finishes.
 
 - **Add an app:** add its line to the apps list, then `rebuild.sh apps <app>`.
-- **Global skills:** `PROJECT=<id> scripts/rebuild.sh skills` reinstalls devtools' `my-skills.sh` for `dev`
+- **Global skills:** `rebuild.sh skills` reinstalls devtools' `my-skills.sh` for `dev`
   (bootstrap does it too), so every app session has `ship-changes`, `check-prs`, `parallelize`, ….
-- **Service file changed:** `PROJECT=<id> scripts/rebuild.sh services` installs `claude-rc@.service` and restarts
+- **Service file changed:** `rebuild.sh services` installs `claude-rc@.service` and restarts
   every app's service. Live sessions drop (work is on pushed branches); new ones start with the new settings.
   *(Source: devtools #39 changed the service, and there was no command to apply it, 2026-12-13.)*
-- **Health:** `PROJECT=<id> scripts/rebuild.sh health`: services, Claude, GitHub and Tailscale logins,
+- **Health:** `rebuild.sh health`: services, Claude, GitHub and Tailscale logins,
   memory, disk, and whether a reboot is pending.
-- Defaults: `NAME=dev`, `ZONE=asia-southeast1-b`, `MACHINE=e2-medium`, `DISK_GB=50`.
+- **Who can log in:** `rebuild.sh keys --dry-run` shows the keys it would add and remove; without
+  `--dry-run` it applies them.
+- **Just the server:** `rebuild.sh create`.
+- Defaults, Hetzner: `NAME=dev-hetzner`, `TYPE=cx33` (4 vCPU, 8 GB; rescale to `cx43` in the console),
+  `LOCATION=hel1`, firewall `ssh-only`. Google Cloud: `NAME=dev`, `ZONE=asia-southeast1-b`, `MACHINE=e2-medium`,
+  `DISK_GB=50`.
 
 ## From the phone (Cloud Shell)
 
@@ -66,6 +89,10 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
 ## What each script does
 
 - `cloudshell-setup.sh`: readies Cloud Shell (above); never logs in.
+- `target.sh`: which server and how to reach it (sourced): Hetzner by name over SSH, or Google Cloud with
+  `PROJECT` over IAP.
+- `hetzner-create.sh`: the server, the `ssh-only` firewall (inbound 22 only) and your GitHub keys (plus
+  `EXTRA_KEYS`), each skipped if it exists.
 - `gcp-create.sh`: the VM, with SSH only through Google's IAP range (default open SSH/RDP rules removed)
   and OS Login.
 - `bootstrap.sh` (as root on the VM): packages, `gh`, Doppler, Tailscale, automatic security updates; a
