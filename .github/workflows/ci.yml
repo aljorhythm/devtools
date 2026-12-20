@@ -29,4 +29,4 @@ jobs:
         with:
           node-version: 26
       - name: Test shared/ (the files apps copy)
-        run: node --test 'shared/*.test.ts'
+        run: node --test 'shared/*.test.mts'

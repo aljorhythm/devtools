@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { plan } from "./doppler.ts";
+import { plan } from "./doppler.mts";
 
 const env = { PATH: "/bin", DOPPLER_PROJECT: "yat6", DOPPLER_CONFIG: "prod", DOPPLER_ENVIRONMENT: "x", DOPPLER_TOKEN: "t" };
 
@@ -22,4 +22,14 @@ test("refuses a call without --app, or without a config", () => {
   assert.ok("error" in plan(["--app", "tack"], env));
   assert.ok("error" in plan(["--app", "--config", "dev"], env));
   assert.ok("error" in plan(["--app", "tack", "--project"], env));
+});
+
+test("with --configs, only those configs; any other is refused before doppler runs", () => {
+  const p = plan(["--app", "yat6", "--configs", "dev,stg,prod", "prod", "secrets"], env);
+  assert.ok(!("error" in p));
+  assert.deepEqual(p.args, ["secrets", "--project", "yat6", "--config", "prod", "--no-read-env"]);
+  const refused = plan(["--app", "yat6", "--configs", "dev,stg,prod", "qa", "secrets"], env);
+  assert.ok("error" in refused && refused.error.includes("use dev, stg, prod"));
+  assert.ok("error" in plan(["--app", "yat6", "--configs", "", "dev"], env));
+  assert.ok("error" in plan(["--app", "yat6", "--configs"], env));
 });
