@@ -45,7 +45,8 @@ From `scripts/`, on any controller (above), or [Cloud Shell](#from-the-phone-clo
 
 1. `APPS=<apps.txt> ./rebuild.sh`: creates the server if missing (`hetzner-create.sh`), bootstraps it and
    connects it. Safe to rerun.
-2. Log in to Claude on the server (the one manual step, a browser approval): the command step 1 prints,
+   Its connect step prints a Doppler link and code: approve the server's own Doppler login in your browser.
+2. Log in to Claude on the server (a browser approval): the command step 1 prints,
    `ssh -t root@<ip> sudo -iu dev claude auth login` on Hetzner.
 3. `APPS=<apps.txt> ./rebuild.sh apps`: clones and installs every app, trusts each folder, and starts its
    service. Runs in tmux on the server; the output is printed when it finishes.
@@ -98,7 +99,8 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
 - `bootstrap.sh` (as root on the VM): packages, `gh`, Doppler, Tailscale, automatic security updates; a
   `dev` user without sudo with mise (Node, pnpm), Claude Code and the global skills; Playwright's system libraries; the
   service template; Claude settings and shell wrappers (below).
-- `connect.sh`: pipes your Doppler login to `dev` (never shown), joins Tailscale with `TAILSCALE_AUTHKEY`,
+- `connect.sh`: gives `dev` its own Doppler login (you approve it in the browser; never a copy of yours), joins
+  Tailscale with `TAILSCALE_AUTHKEY`,
   makes `gh` the git credential helper.
 - `add-app.sh <list> [app]` (as `dev`): clone, `mise trust`, `doppler setup`, the app's install command,
   restore tracked files installs rewrite, answer the folder-trust prompt once, start the service.
@@ -141,6 +143,9 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
   `dev`'s shims: call its Node with `mise where node`.
 - Submodule URLs are SSH; with `gh`'s HTTPS login, `git config --global url.https://github.com/.insteadOf git@github.com:`.
 - Doppler's self-update needs gpg: pass `--no-check-version`.
+- Give each machine its own Doppler login. A token copied to a server is the same token: `doppler logout` on the
+  retired GCP VM also logged out the laptop and `dev-hetzner`, which had copies. *(Source: retiring the GCP VM,
+  aljorhythm-playbook #62, 2026-12-20.)*
 - Billing accounts take five linked projects at most.
 - e2-medium runs a large Playwright suite slowly (over 20 minutes); a pre-push hook that runs it makes
   every push slow.
