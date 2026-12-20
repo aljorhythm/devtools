@@ -155,8 +155,8 @@ stayed, which held copies of its token.)*
   answers both in tmux. Only one Remote Control server can serve a folder.
 - `doppler run` exports `DOPPLER_PROJECT`/`DOPPLER_CONFIG`, which beat an app's `doppler.yaml`: the service, the
   `claude` wrapper and `add-app.sh`'s `doppler setup` unset them, or a session's plain `doppler run` reads
-  `remote-dev` and the app's secrets look missing. *(Source: yat6-me #115, `yat6-secrets-check` said the Cloudinary
-  keys were missing on the VM, 2026-12-13.)*
+  `remote-dev` and the app's secrets look missing. *(Source: an app's secrets check said its keys were missing on
+  the VM, 2026-12-13.)*
 - IAP SSH fails for about a minute after the VM is created.
 - Long installs over one SSH connection drop after about half an hour: they run in tmux on the VM.
 - mise in `.bashrc` doesn't reach systemd or scripts: the shims go on `PATH` in `.profile`. Root can't use
@@ -165,7 +165,7 @@ stayed, which held copies of its token.)*
 - Doppler's self-update needs gpg: pass `--no-check-version`.
 - Give each machine its own Doppler login. A token copied to a server is the same token: `doppler logout` on the
   retired GCP VM also logged out the laptop and `dev-hetzner`, which had copies. *(Source: retiring the GCP VM,
-  aljorhythm-playbook #62, 2026-12-20.)*
+  2026-12-20.)*
 - Billing accounts take five linked projects at most.
 - e2-medium runs a large Playwright suite slowly (over 20 minutes); a pre-push hook that runs it makes
   every push slow.
