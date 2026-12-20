@@ -125,6 +125,26 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
   settings allow `git push --no-verify` and `git push --force-with-lease --no-verify`.
 - A new session reads the current settings; one already open keeps those it started with.
 
+## Retire a server
+
+From a controller other than the server being retired, in this order, so control is never lost:
+
+1. `./rebuild.sh health` against the server that stays: this controller can reach it.
+2. `./rebuild.sh keys --dry-run`, then `./rebuild.sh keys`: drops the retiring server's key from the one that stays
+   (expect "remove 1"). Delete its Hetzner key too (`hcloud ssh-key delete <name>`).
+3. Copy what exists only there: Claude memory files (`~/.claude/projects/*/memory`) into a folder on the server that
+   stays, then merge them in, never overwriting a file that's already there. Check each checkout for unpushed
+   commits, uncommitted changes and stashes; a local commit that looks like one on the trunk, compare by content.
+4. Stop and disable its `claude-rc@*` services.
+5. Revoke only its own logins. Before `doppler logout`, compare its `doppler me --json` `token_preview` with every
+   other machine's: the same preview is the same token, and revoking it logs them all out. `claude auth logout` and
+   `tailscale logout` touch only that machine.
+6. Delete it: on Google Cloud, list the project's resources first (`gcloud compute instances list`, disks, buckets),
+   then `gcloud projects delete` (recoverable for 30 days).
+
+*(Source: retiring the GCP VM, 2026-12-20: a `doppler logout` there also logged out the laptop and the server that
+stayed, which held copies of its token.)*
+
 ## Gotchas
 
 - The Claude login lasts about four weeks: renew it before it ends, or every session stops.
