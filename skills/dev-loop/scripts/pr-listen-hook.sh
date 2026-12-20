@@ -10,8 +10,10 @@
 # waiting for CI too). Reads the hook's JSON on stdin; prints the hook's JSON answer; never fails the tool call.
 set -uo pipefail
 
-EVENTS=com.github.pull_request.state.changed.v1,com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.review.submitted.v1
-listen_cmd() { echo "gh event listen --resource $1 --event $EVENTS"; }
+# pr-listen.mts listens with one fixed event set, so a PR's listens share one subscription, and deletes the PR's
+# subscriptions once it's merged or closed: they outlive the command by 24 hours and the account has a limit.
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+listen_cmd() { echo "node $here/pr-listen.mts $1"; }
 listening() { pgrep -f "event listen --resource $1( |\$)" >/dev/null 2>&1; }
 say() { jq -nc --arg event "$1" --arg text "$2" '{hookSpecificOutput: {hookEventName: $event, additionalContext: $text}}'; }
 
