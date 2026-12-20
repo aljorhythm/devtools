@@ -155,6 +155,40 @@ and why, so a reviewer knows the state was forced. A state the tests reach but t
 skip the screenshots. *(Source: a private app's PR, where an error screen first shipped with "unit tests show it"
 instead of screenshots, 2026-12-14.)*
 
+## Screenshots of real accounts
+
+A screenshot of a real account's UI (a cloud console, a SaaS settings page: anything that isn't the app's fixture
+data) shows personal data such as the signed-in user's email and avatar. Cloudinary links are public to anyone with
+the link, so cover those before uploading, then open and look at each covered image before it goes up. Never
+screenshot a dialog that shows a secret (a client secret, an API key): let the user press the button that reveals it.
+
+No image library is needed. Playwright loads the image into a page at its own size, lays grey boxes over the
+rectangles and screenshots the page:
+
+```js
+// node cover.mjs in.png out.png x0,y0,x1,y1 [...]   (boxes in image pixels)
+import { chromium } from 'playwright'   // or '@playwright/test'
+import { readFileSync } from 'node:fs'
+const [src, out, ...boxes] = process.argv.slice(2)
+const type = /\.jpe?g$/i.test(src) ? 'jpeg' : 'png'
+const img = `data:image/${type};base64,${readFileSync(src).toString('base64')}`
+const divs = boxes.map((b) => b.split(',').map(Number)).map(([x0, y0, x1, y1]) =>
+  `<div style="position:absolute;left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;background:#888"></div>`)
+const browser = await chromium.launch()
+const page = await browser.newPage()
+await page.setContent(`<body style="margin:0"><img src="${img}" style="display:block">${divs.join('')}</body>`)
+const { w, h } = await page.$eval('img', (i) => ({ w: i.naturalWidth, h: i.naturalHeight }))
+await page.setViewportSize({ width: w, height: h })
+await page.screenshot({ path: out })
+await browser.close()
+```
+
+```bash
+node cover.mjs console.png console-covered.png 1040,8,1272,48   # one box per rectangle to cover
+```
+
+*(Source: yat6-me #203, Google console screenshots with the owner's email covered before upload, 2026-12-20.)*
+
 ## Uploading and adding to the PR
 
 Credentials come from **Doppler**, injected per call with `doppler run --`. Never type a key or secret into a
