@@ -17,10 +17,15 @@ By default, report **this session's PRs**: the ones it opened or pushed to. Pass
 `owner/repo#number`; merged and closed ones are left out of the report, and listed after it in one line each.
 *(Source: a report on three PRs showed one, the other two having merged, 2026-12-14.)*
 
+The script is in this skill's own `scripts/` folder: `~/.claude/skills/check-prs/` when installed globally,
+`.claude/skills/check-prs/` in a project that pins it. Use the skill's base directory, not a fixed path.
+*(Source: a project-level install had no `~/.claude/skills/check-prs`, and the documented command failed with
+"no such file", 2026-12-20.)*
+
 ```bash
-~/.claude/skills/check-prs/scripts/check-prs.sh <pr-url | owner/repo#n> [...]   # these PRs (the default for a session)
-~/.claude/skills/check-prs/scripts/check-prs.sh owner/repo [...]               # every open PR in these repos
-~/.claude/skills/check-prs/scripts/check-prs.sh                                # all my open PRs across GitHub
+<skill dir>/scripts/check-prs.sh <pr-url | owner/repo#n> [...]   # these PRs (the default for a session)
+<skill dir>/scripts/check-prs.sh owner/repo [...]               # every open PR in these repos
+<skill dir>/scripts/check-prs.sh                                # all my open PRs across GitHub
 ```
 
 - **This session's PRs** unless the user asks for more ("all my PRs", a repo). If the session has none, say
