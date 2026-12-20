@@ -56,6 +56,11 @@ where the two differ, the app wins.
    without screenshots, 2026-12-14.)*
 6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **The user merges:** never
    push to `main`, never merge a PR, never start a prod deploy.
+   **Commands, not prose:** hand-offs, PR bodies, docs, work items and error messages give the exact runnable
+   command, the app's `<app>-*` one where it exists (`yat6-secret-set prod YAT6_GOOGLE_CLIENT_SECRET`), not prose
+   naming the project, config and key. A step done by hand more than once becomes an `<app>-*` command first.
+   *(Source: yat6-me #208, "instead of saying which project, what key, just use a command example or command
+   script", 2026-12-20.)*
 7. **Listen, don't stop.** Opening the PR isn't the end of the item. Right after, listen to its events in the
    background, then read the PR once (events from before the listener started are missed):
 
