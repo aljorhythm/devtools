@@ -28,5 +28,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: Test shared/ (the files apps copy)
-        run: node --test 'shared/*.test.mts'
+      - name: Test shared/ (the files apps copy) and the skills' TypeScript scripts
+        run: node --test 'shared/*.test.mts' 'skills/*/scripts/*.test.mts'

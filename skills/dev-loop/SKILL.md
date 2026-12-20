@@ -15,13 +15,17 @@ where the two differ, the app wins.
 
 ## The loop
 
-0. **Sync first**, at the start of every item: `git switch main && git pull --ff-only`, then the app's skills
-   install command (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`). A checkout left
-   on a merged branch keeps its old lock, so new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
+0. **Sync first**, at the start of every item, with the `sync-trunk` skill, in the session's own checkout:
+   `node .claude/skills/sync-trunk/scripts/sync-trunk.mts`. It fast-forwards `main` (or leaves a branch whose PR
+   merged for it), installs dependencies and skills only if they changed, and reports what landed: read its
+   **Needs action** and updated skills before starting. A checkout left on a merged branch keeps its old lock, so
+   new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
    `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
+   Without the skill: `git switch main && git pull --ff-only`, then the app's skills install
+   (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`).
    **In a worktree**, `main` is checked out elsewhere and `git switch main` fails: `git fetch origin main`, then
-   branch from `origin/main` (`git switch -c <branch> origin/main`). *(Source: a private app's worktree sessions,
-   2026-12-14.)*
+   branch from `origin/main` (`git switch -c <branch> origin/main`); sync-trunk does the same. *(Source: a private
+   app's worktree sessions, 2026-12-14.)*
    A SessionStart hook does most of it: `scripts/session-start-hook.sh` fast-forwards a session that has no commits
    of its own and nothing uncommitted (the default branch, or a new session's worktree branch) to `origin`'s default
    branch, and says what changed that needs a step: the skills install, the app's install, agent docs to re-read.

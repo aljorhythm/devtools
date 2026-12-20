@@ -21,7 +21,7 @@ default=${default:-main}
 branch=$(git -C "$dir" branch --show-current)
 [ -n "$branch" ] || exit 0
 
-sync="git switch $default && git pull --ff-only, then the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)"
+sync="run the sync-trunk skill (or: git switch $default && git pull --ff-only, then the repo's skills install: its <app>-install or npx skills install --frozen-lockfile)"
 note=""
 head=$(git -C "$dir" rev-parse HEAD)
 behind=$(git -C "$dir" rev-list --count "HEAD..origin/$default" 2>/dev/null || echo 0)
