@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { plan } from "./doppler.mts";
 
-const env = { PATH: "/bin", DOPPLER_PROJECT: "yat6", DOPPLER_CONFIG: "prod", DOPPLER_ENVIRONMENT: "x", DOPPLER_TOKEN: "t" };
+const env = { PATH: "/bin", DOPPLER_PROJECT: "myapp", DOPPLER_CONFIG: "prod", DOPPLER_ENVIRONMENT: "x", DOPPLER_TOKEN: "t" };
 
 test("names the app's project and the config, and ignores the machine's defaults", () => {
   assert.deepEqual(plan(["--app", "tack", "dev", "secrets", "--only-names"], env), {
@@ -12,9 +12,9 @@ test("names the app's project and the config, and ignores the machine's defaults
 });
 
 test("the flags go before --, the command after it, unchanged", () => {
-  const p = plan(["--app", "yat6", "prod", "run", "--", "bash", "-c", "a b; $(x)"], env);
+  const p = plan(["--app", "myapp", "prod", "run", "--", "bash", "-c", "a b; $(x)"], env);
   assert.ok(!("error" in p));
-  assert.deepEqual(p.args, ["run", "--project", "yat6", "--config", "prod", "--no-read-env", "--", "bash", "-c", "a b; $(x)"]);
+  assert.deepEqual(p.args, ["run", "--project", "myapp", "--config", "prod", "--no-read-env", "--", "bash", "-c", "a b; $(x)"]);
 });
 
 test("refuses a call without --app, or without a config", () => {
@@ -25,11 +25,11 @@ test("refuses a call without --app, or without a config", () => {
 });
 
 test("with --configs, only those configs; any other is refused before doppler runs", () => {
-  const p = plan(["--app", "yat6", "--configs", "dev,stg,prod", "prod", "secrets"], env);
+  const p = plan(["--app", "myapp", "--configs", "dev,stg,prod", "prod", "secrets"], env);
   assert.ok(!("error" in p));
-  assert.deepEqual(p.args, ["secrets", "--project", "yat6", "--config", "prod", "--no-read-env"]);
-  const refused = plan(["--app", "yat6", "--configs", "dev,stg,prod", "qa", "secrets"], env);
+  assert.deepEqual(p.args, ["secrets", "--project", "myapp", "--config", "prod", "--no-read-env"]);
+  const refused = plan(["--app", "myapp", "--configs", "dev,stg,prod", "qa", "secrets"], env);
   assert.ok("error" in refused && refused.error.includes("use dev, stg, prod"));
-  assert.ok("error" in plan(["--app", "yat6", "--configs", "", "dev"], env));
-  assert.ok("error" in plan(["--app", "yat6", "--configs"], env));
+  assert.ok("error" in plan(["--app", "myapp", "--configs", "", "dev"], env));
+  assert.ok("error" in plan(["--app", "myapp", "--configs"], env));
 });

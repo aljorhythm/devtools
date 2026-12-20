@@ -62,7 +62,7 @@ Show one table and stop:
 
 | # | Lesson | Evidence (source) | Target (repo → file) | Proposed edit |
 | --- | --- | --- | --- | --- |
-| 1 | Watch CI by commit SHA | yat6-me #1: watched the previous commit's run | aljorhythm/devtools → `skills/ship-changes/SKILL.md` | Add step 6 "Wait for the pipeline on *this* commit" |
+| 1 | Watch CI by commit SHA | an app's PR: watched the previous commit's run | aljorhythm/devtools → `skills/ship-changes/SKILL.md` | Add step 6 "Wait for the pipeline on *this* commit" |
 
 Ask which numbers to apply: all, some, or none. **Apply only the confirmed items.** Changes to wording are
 welcome; re-show the edit if it changed materially.
