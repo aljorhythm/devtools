@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 # Run on any controller after bootstrap.sh: hands the server its logins, with values piped, never shown.
 #   [NAME=dev-hetzner] ./connect.sh        or   PROJECT=<gcp project> ./connect.sh   (which server: target.sh)
-# - Doppler: your laptop's Doppler login, for the VM's `dev` user (the one bootstrap credential).
+# - Doppler: the server's own login for its `dev` user, approved in your browser (the one bootstrap credential).
 # - Tailscale: joins with TAILSCALE_AUTHKEY from Doppler remote-dev/dev.
 # - GitHub: sessions get GH_TOKEN from Doppler at run time (see claude-rc@.service); gh is the git helper.
 set -euo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/target.sh"
 
-doppler configure get token --plain --scope / --no-check-version |
-  vm 'sudo -iu dev doppler configure set token --scope / --silent --no-check-version >/dev/null && sudo -iu dev doppler me --json --no-check-version | jq -r "\"doppler: \" + .workplace.name"'
+# Never a copy of this machine's token: every copy is the same token, so logging out one machine logs out all of them
+# (the retired GCP VM's `doppler logout` logged out the laptop and dev-hetzner, 2026-12-20). A login the server already
+# has is kept, unless it is such a copy.
+mine=$(doppler me --json --no-check-version | jq -r .token_preview)
+theirs=$(vm 'sudo -iu dev doppler me --json --no-check-version 2>/dev/null | jq -r .token_preview' || true)
+if [ -z "$theirs" ] || [ "$theirs" = null ] || [ "$theirs" = "$mine" ]; then
+  echo "doppler: approve the server's own login: open the link below and enter the code (it waits 5 minutes)"
+  vm 'sudo -iu dev doppler login --yes --overwrite --scope / --no-copy --no-check-version'
+fi
+vm 'sudo -iu dev doppler me --json --no-check-version | jq -r "\"doppler: \" + .workplace.name + \", its own login\""'
 
 doppler secrets get TAILSCALE_AUTHKEY --plain --project remote-dev --config dev --no-check-version |
   vm 'sudo tailscale up --ssh --hostname '"$NAME"' --auth-key "$(cat)" && echo "tailscale: $(tailscale ip -4)"'

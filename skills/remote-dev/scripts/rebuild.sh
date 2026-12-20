@@ -11,7 +11,8 @@
 #                                                      # service: live sessions drop
 #   ./rebuild.sh keys [--dry-run]                      # Hetzner: root's SSH keys := your GitHub keys
 #                                                      # (+ EXTRA_KEYS, Hetzner key names)
-# Steps that need you: the Claude login (one browser approval), between the first two runs.
+# Steps that need you: the server's Doppler login (a browser approval, during the first run) and the Claude login
+# (one browser approval), between the first two runs.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/target.sh"
