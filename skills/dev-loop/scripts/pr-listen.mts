@@ -1,0 +1,60 @@
+// Wait for a PR's next event (merged, closed, a review, a conflict, checks done), then clean up: once the PR has
+// merged or closed, delete its event subscriptions.
+//
+//   node pr-listen.mts <pr-url> [--timeout <duration>]
+//
+// Why: each `gh event listen` creates a subscription that outlives the command by 24 hours, and the account has a
+// limit. Sessions listening after every PR filled it ("HTTP 422: Subscription limit exceeded") with subscriptions
+// for PRs long merged. Every listen uses the same events, so a PR's listens share one subscription; a merged or
+// closed PR has no more events to wait for, so its subscriptions go. Exits with gh event listen's status.
+import { spawnSync } from "node:child_process";
+
+export const EVENTS = [
+  "com.github.pull_request.state.changed.v1",
+  "com.github.pull_request.check_suite.status.changed.v1",
+  "com.github.pull_request.merge_conflict.v1",
+  "com.github.pull_request.review.submitted.v1",
+].join(",");
+
+/** The ids of the subscriptions on this PR. */
+export function subscriptionsOn(subs: { id: string; resourceUrl: string }[], url: string): string[] {
+  return subs.filter((s) => s.resourceUrl === url).map((s) => s.id);
+}
+
+/** A PR URL, without a trailing path such as /changes or /files. */
+export function prUrl(arg: string): string | null {
+  return /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.exec(arg)?.[0] ?? null;
+}
+
+function gh(args: string[]): { status: number; out: string } {
+  const r = spawnSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return { status: r.status ?? 1, out: (r.stdout ?? "").trim() };
+}
+
+/** Delete this PR's subscriptions if it has merged or closed. Returns how many went. */
+export function cleanUp(url: string): number {
+  const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
+  if (state !== "MERGED" && state !== "CLOSED") return 0;
+  const list = gh(["event", "subscription", "list", "-L", "1000", "--json", "id,resourceUrl"]);
+  if (list.status !== 0) return 0;
+  const ids = subscriptionsOn(JSON.parse(list.out || "[]"), url);
+  // `delete` can say "not found" for one it did delete, so count by listing again.
+  for (const id of ids) gh(["event", "subscription", "delete", id]);
+  const after = gh(["event", "subscription", "list", "-L", "1000", "--json", "id,resourceUrl"]);
+  return ids.length - subscriptionsOn(JSON.parse(after.out || "[]"), url).length;
+}
+
+export function main(argv: string[]): number {
+  const url = prUrl(argv[0] ?? "");
+  if (!url) {
+    console.error("usage: pr-listen.mts <pr-url> [--timeout <duration>]");
+    return 2;
+  }
+  const rest = argv.slice(1);
+  const listen = spawnSync("gh", ["event", "listen", "--resource", url, "--event", EVENTS, ...rest], { stdio: "inherit" });
+  const gone = cleanUp(url);
+  if (gone > 0) console.log(`${url} is done: deleted its ${gone} event subscription(s)`);
+  return listen.status ?? 1;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) process.exit(main(process.argv.slice(2)));

@@ -74,9 +74,11 @@ Grouped by repo, sorted by PR number, one block per PR:
 - **To wait** for a PR to merge, close or get reviewed, listen instead of polling:
 
   ```bash
-  gh event listen --resource <pr-url> \
-    --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1
+  node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url>
   ```
 
-  It exits after the first event; read the PR again then, and run it again for the next one. See
-  `gh event listen --help` for other events (head pushed, check suite completed, merge conflict).
+  It exits after the first event; read the PR again then, and run it again for the next one. It's dev-loop's:
+  one fixed event set, so a PR's listens share one subscription, and it deletes the PR's subscriptions once it
+  has merged or closed (each outlives the command by 24 hours, and the account has a limit). Without dev-loop,
+  use `gh event listen` with the same four events and delete a finished PR's subscriptions with
+  `gh event subscription delete`.

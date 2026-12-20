@@ -69,10 +69,14 @@ where the two differ, the app wins.
    background, then read the PR once (events from before the listener started are missed):
 
    ```bash
-   gh event listen --resource <pr-url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.review.submitted.v1
+   node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url>
    ```
 
-   It exits after one event: read the PR, act, and listen again.
+   It exits after one event: read the PR, act, and listen again. It runs `gh event listen` with one fixed set of
+   events (merged or closed, checks done, a conflict, a review), so a PR's listens share one subscription, and
+   once the PR has merged or closed it deletes that PR's subscriptions. Each subscription outlives the command by
+   24 hours and the account has a limit. *(Source: sessions listening after every PR hit "HTTP 422: Subscription
+   limit exceeded" with 97 subscriptions, 93 of them for merged or closed PRs, 2026-12-20.)*
    - **Merged:** sync (step 0), say so, and pick the next item.
    - **Checks failed, a conflict, a review:** fix it as below, push, listen again.
    - **Closed without merging:** say so and stop.
@@ -108,7 +112,7 @@ where the two differ, the app wins.
 
 - **Several independent parts** (many repos, files or lookups)? Run them at the same time: `parallelize`.
 - **Where do my PRs stand** (checks, behind, conflicts, what's next)? `check-prs`.
-- **Waiting for a PR** to be merged, closed or reviewed: `gh event listen --resource <pr-url> --event
-  com.github.pull_request.state.changed.v1`, not a polling loop. Before amending, check it's still open.
+- **Waiting for a PR** to be merged, closed or reviewed: `pr-listen.mts <pr-url>` (step 7), not a polling loop.
+  Before amending, check it's still open.
 - **Learned something worth keeping** (a mistake and its fix, a correction)? `capture-learnings`.
 - **Secrets** live in Doppler: never print, log, commit or store a value; check presence by name.
