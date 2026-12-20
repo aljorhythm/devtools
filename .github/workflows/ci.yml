@@ -1,6 +1,7 @@
 name: CI
 
-# Every tracked shell script parses: zsh -n for zsh scripts, bash -n for the rest.
+# Every tracked shell script parses: zsh -n for zsh scripts, bash -n for the rest; the files apps copy from shared/
+# pass their tests.
 
 on:
   pull_request:
@@ -24,3 +25,8 @@ jobs:
             "$sh" -n "$f" || { echo "::error file=$f::$sh -n failed"; fail=1; }
           done < <(git ls-files '*.sh')
           exit "$fail"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Test shared/ (the files apps copy)
+        run: node --test 'shared/*.test.ts'
