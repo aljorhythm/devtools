@@ -38,7 +38,7 @@ export function plan(argv: string[], env: NodeJS.ProcessEnv): Call | { error: st
   const cut = rest.indexOf("--");
   const before = cut < 0 ? rest : rest.slice(0, cut);
   const after = cut < 0 ? [] : rest.slice(cut);
-  const clean = Object.fromEntries(Object.entries(env).filter(([k]) => !AMBIENT.includes(k))) as NodeJS.ProcessEnv;
+  const clean: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(env).filter(([k]) => !AMBIENT.includes(k)));
   return { args: [...before, "--project", app, "--config", config, "--no-read-env", ...after], env: clean };
 }
 
