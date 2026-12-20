@@ -23,7 +23,7 @@ export function shouldInstall(f: { lockChanged: boolean; gitDir: string; commonD
 
 // git's own variables (GIT_DIR and the rest) would point the installer's git commands at this repo
 export function withoutGitVars(env: NodeJS.ProcessEnv, gitVars: string[]): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([k]) => !gitVars.includes(k))) as NodeJS.ProcessEnv;
+  return Object.fromEntries(Object.entries(env).filter(([k]) => !gitVars.includes(k)));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
