@@ -10,12 +10,14 @@
 #   - merged since SINCE: changed files, and whether the description has images or a "No UI change" line
 #   - skills-lock.json: whether re-adding the repo's own skills/ changes it (an edit without the lock)
 #   - devtools pins: skills locked from aljorhythm/devtools whose source changed after the lock did
+#   - settings: github-audit's checks (merge methods, branch protection, delete head branches) that fail
 set -uo pipefail
 
 SINCE=${SINCE:-24h}
 n=${SINCE%[hd]}; unit=${SINCE: -1}
 if [ "$unit" = d ]; then secs=$(( n * 86400 )); else secs=$(( n * 3600 )); fi
 since_iso=$(date -u -r $(( $(date +%s) - secs )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$(( $(date +%s) - secs ))" +%Y-%m-%dT%H:%M:%SZ)
+settings_audit="$(cd "$(dirname "$0")/../.." && pwd)/github-audit/scripts/audit.sh"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 [ $# -gt 0 ] || { echo "usage: daily-audit.sh owner/repo [...]" >&2; exit 2; }
 
@@ -27,6 +29,12 @@ for repo in "$@"; do
   gh run list --repo "$repo" --branch "$def" --limit 40 --json workflowName,conclusion,status,headSha,createdAt,url \
     | jq -r 'group_by(.workflowName) | map(max_by(.createdAt)) | sort_by(.conclusion == "success")
              | .[] | "  - \(.workflowName): \(if .status != "completed" then .status else .conclusion end) on \(.headSha[0:7]) (\(.createdAt[0:16]))\(if .conclusion == "failure" then " \(.url)" else "" end)"'
+
+  echo "- **Settings:**"
+  if [ -x "$settings_audit" ] || [ -f "$settings_audit" ]; then
+    off=$(bash "$settings_audit" "$repo" 2>&1 | grep -E '^(FAIL|BLOCKED) ' | sed -E 's/^(FAIL|BLOCKED) +/  - /')
+    echo "${off:-  - match github-audit}"
+  else echo "  - github-audit not installed next to this skill"; fi
 
   echo "- **Open PRs:**"
   gh pr list --repo "$repo" --state open --limit 50 --json number,title,createdAt,mergeStateStatus,statusCheckRollup,isDraft,url \

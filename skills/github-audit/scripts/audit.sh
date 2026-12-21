@@ -17,8 +17,8 @@ expect() { # expect <name> <actual> <wanted> <fix hint>
   if [[ "$2" == "$3" ]]; then pass "$1 = $2"; else fail "$1 = $2 (want $3) — $4"; fi
 }
 
-IFS=$'\t' read -r VISIBILITY BRANCH MERGE SQUASH REBASE UPDATE AUTO < <(gh api "repos/$REPO" --jq \
-  '[.visibility, .default_branch, .allow_merge_commit, .allow_squash_merge, .allow_rebase_merge, .allow_update_branch, .allow_auto_merge] | @tsv')
+IFS=$'\t' read -r VISIBILITY BRANCH MERGE SQUASH REBASE UPDATE AUTO DELETE < <(gh api "repos/$REPO" --jq \
+  '[.visibility, .default_branch, .allow_merge_commit, .allow_squash_merge, .allow_rebase_merge, .allow_update_branch, .allow_auto_merge, .delete_branch_on_merge] | @tsv')
 echo "Repo $REPO ($VISIBILITY), default branch $BRANCH"
 echo
 
@@ -28,6 +28,7 @@ expect "allow_squash_merge"  "$SQUASH" false "rebase is the one merge method"
 expect "allow_rebase_merge"  "$REBASE" true  "rebase is the one merge method"
 expect "allow_update_branch" "$UPDATE" true  "lets a PR catch up with the default branch when wanted"
 expect "allow_auto_merge"    "$AUTO"   true  "a PR merges itself once its checks pass"
+expect "delete_branch_on_merge" "$DELETE" true "a merged PR's branch goes, and PRs stacked on it retarget to the default branch"
 echo
 
 echo "## Branch protection on $BRANCH"

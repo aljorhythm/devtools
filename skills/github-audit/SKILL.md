@@ -31,6 +31,10 @@ The reference repo is `shiponlywhat/nolja`, which passes every check.
 - PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so a PR can still
   catch up when wanted.
 - Auto-merge is on, so a PR marked `gh pr merge --auto --rebase` merges itself once its checks pass.
+- **Head branches are deleted on merge** (`delete_branch_on_merge`). GitHub then retargets PRs stacked on
+  the merged branch to the default branch. Branch protection only guards the default branch, so without
+  this a stacked PR can merge into its stale base, past failing checks, and never reach the default branch.
+  *(Source: shiponlywhat/nolja #504, #505 and #470 merged into a merged PR's leftover branch, 2026-12-21.)*
 
 **Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
 settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
@@ -61,7 +65,7 @@ These change a live repo, so **list exactly what will change and get a yes first
 ```bash
 gh api -X PATCH repos/<owner/repo> \
   -F allow_merge_commit=false -F allow_squash_merge=false -F allow_rebase_merge=true \
-  -F allow_update_branch=true -F allow_auto_merge=true
+  -F allow_update_branch=true -F allow_auto_merge=true -F delete_branch_on_merge=true
 ```
 
 **b. CI first, if it's missing.** You can't require a check that never runs: a required name with no matching

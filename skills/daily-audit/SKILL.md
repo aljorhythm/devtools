@@ -22,7 +22,9 @@ too much machinery, 2026-12-13.)*
 
 Read-only. Per repo it prints the default branch's latest run of each workflow, the open PRs (age, checks, merge state),
 the PRs merged since then (files, images, a "No UI change" line), whether `skills-lock.json` matches the repo's own
-`skills/`, and which devtools pins are behind.
+`skills/`, and which devtools pins are behind, and which repo settings fail `github-audit` (merge methods, branch protection,
+deleting head branches on merge). A setting is a rule GitHub enforces, so it's checked here rather than written down
+and remembered. *(Source: the user asked for rules like "delete head branches on merge" to be deterministic, 2026-12-21.)*
 
 ## 2. Judge
 
@@ -34,11 +36,12 @@ the PRs merged since then (files, images, a "No UI change" line), whether `skill
   that did.
 - **skills-lock.json differs:** an own skill was edited without the lock.
 - **Pins behind:** devtools changed a skill after the repo's lock did.
+- **Settings off:** a repo setting differs from `github-audit`'s style.
 
 ## 3. Act on the clear-cut, report the rest
 
 - **Fix by PR, in that repo, following its rules:** a lock that differs (run its skills-own command, commit the lock).
-- **Report, don't fix:** everything else. A failing default branch, a UI PR without screenshots or a stale PR is the
+- **Report, don't fix:** everything else, settings included (`github-audit` fixes them once the user says yes). A failing default branch, a UI PR without screenshots or a stale PR is the
   repo's own session's to fix, or the user's call. Add a todo in that repo only if the user asks.
 - **Never** merge, push to a default branch, change repo settings or deploy.
 
@@ -53,6 +56,7 @@ all clear:
 - **PRs:** #12 failing check e2e; #9 open 4 days
 - **Merged without screenshots:** #14 changed the profile header (components/header.tsx)
 - **Skills:** skills-lock.json differs (tack-tdd): opened #15 | devtools pins behind: dev-loop, check-prs
+- **Settings:** delete_branch_on_merge = false (want true)
 ```
 
 End with the PRs you opened, if any.
