@@ -8,6 +8,8 @@
 // for PRs long merged. Every listen uses the same events, so a PR's listens share one subscription; a merged or
 // closed PR has no more events to wait for, so its subscriptions go. Exits with gh event listen's status.
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export const EVENTS = [
   "com.github.pull_request.state.changed.v1",
@@ -57,4 +59,6 @@ export function main(argv: string[]): number {
   return listen.status ?? 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(main(process.argv.slice(2)));
+// Run directly, not imported by its tests. Compared by real path: an installed skill is reached through a symlink
+// (.claude/skills/<name> -> ../../.agents/skills/<name>), and Node resolves it in import.meta.url but not in argv[1].
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

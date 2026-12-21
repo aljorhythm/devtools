@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -125,6 +125,19 @@ test("syncs a clone that's behind, and only that repo", () => {
     r = run(me);
     assert.match(r.stdout, /^## me: skipped \(1 uncommitted change/);
     assert.equal(spawnSync("git", ["diff", "--quiet"], { cwd: me }).status, 1, "the uncommitted change is still there");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// An installed skill is reached through a symlink (.claude/skills/<name> -> ../../.agents/skills/<name>): run that way,
+// the script still runs, rather than exiting 0 having done nothing.
+test("runs when started through a symlink to its folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sync-trunk-link-"));
+  try {
+    symlinkSync(fileURLToPath(new URL(".", import.meta.url)), join(dir, "scripts"));
+    const r = spawnSync(process.execPath, [join(dir, "scripts", "sync-trunk.mts"), "--no-install"], { cwd: dir, encoding: "utf8", env: { ...process.env, GH_TOKEN: "" } });
+    assert.match(r.stdout, /^## /m, `no report: ${r.stdout}${r.stderr}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
