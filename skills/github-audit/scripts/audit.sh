@@ -63,7 +63,8 @@ else
   pass "CI workflows: $WORKFLOWS"
   PR_TRIGGERED=0
   for wf in $WORKFLOWS; do
-    gh api "repos/$REPO/contents/$wf" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -qE '^\s*pull_request(_target)?\s*:|^\s*-\s*pull_request\b|on:.*pull_request' && PR_TRIGGERED=1
+    # Not grep -q: it exits at the first match, base64 then dies of SIGPIPE, and pipefail fails the whole line.
+    gh api "repos/$REPO/contents/$wf" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -E '^\s*pull_request(_target)?\s*:|^\s*-\s*pull_request\b|on:.*pull_request' >/dev/null && PR_TRIGGERED=1
   done
   [[ $PR_TRIGGERED == 1 ]] && pass "a workflow runs on pull_request" || fail "no workflow runs on pull_request — PRs get no pipeline"
   LAST_SHA=$(gh api "repos/$REPO/commits/$BRANCH" --jq .sha)
