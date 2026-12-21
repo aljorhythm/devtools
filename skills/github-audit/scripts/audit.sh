@@ -33,6 +33,7 @@ echo
 
 echo "## Branch protection on $BRANCH"
 PROTECTION=$(gh api "repos/$REPO/branches/$BRANCH/protection" 2>&1)
+REQUIRED="" # required check names, one per line; set only when protection is readable
 if grep -q "Upgrade to GitHub Pro" <<<"$PROTECTION"; then
   blocked "branch protection — not available for $VISIBILITY repos on this plan (make public, upgrade, or move to an org with a paid plan). Merge settings + a CI rebase check are the fallback."
 elif grep -q "Branch not protected" <<<"$PROTECTION"; then
@@ -49,6 +50,8 @@ else
   expect "pull request required"   "$PR_REQUIRED" true "changes land via PRs, so checks run"
   [[ "$CONTEXTS" != "-" ]] && pass "required status checks = $CONTEXTS" || fail "required status checks = none — the pipeline isn't required to pass"
   expect "status checks strict (up to date)" "$STRICT" false "not strict: merging needn't wait for a rebase; CI on $BRANCH catches combined breakage"
+  REQUIRED=$(gh api "repos/$REPO/branches/$BRANCH/protection" --jq \
+    '[(.required_status_checks.contexts // [])[], (.required_status_checks.checks // [])[].context] | unique | .[]')
 fi
 echo
 
@@ -66,6 +69,45 @@ else
   LAST_SHA=$(gh api "repos/$REPO/commits/$BRANCH" --jq .sha)
   CHECKS=$(gh api "repos/$REPO/commits/$LAST_SHA/check-runs" --jq '[.check_runs[] | "\(.name)=\(.conclusion // .status)"] | join(", ")')
   [[ -n "$CHECKS" ]] && pass "checks on $BRANCH tip: $CHECKS" || warn "no check runs on $BRANCH tip ${LAST_SHA:0:7}"
+fi
+echo
+
+echo "## Every check that runs on PRs is required"
+# Sample the last 5 open or merged PRs. On each, count only check runs that started while the PR was open (a
+# teardown run on close doesn't count), and ignore names that were skipped on every sampled PR.
+PRS=$(gh api "repos/$REPO/pulls?state=all&per_page=20" --jq \
+  '[.[] | select(.state == "open" or .merged_at != null)][:5][] | "\(.head.sha) \(.merged_at // .closed_at // "9999")"')
+if [[ -z "$PRS" ]]; then
+  warn "no open or merged PRs to sample — skipped"
+elif [[ -z "$REQUIRED" ]]; then
+  warn "required checks unreadable or none (see above) — skipped"
+else
+  RAN=$(while read -r sha closed; do
+    gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq \
+      ".check_runs[] | select((.started_at // \"\") < \"$closed\") | select(.conclusion != \"skipped\") | .name"
+  done <<<"$PRS" | sort -u)
+  MISSING=$(comm -23 <(echo "$RAN") <(echo "$REQUIRED" | sort -u) | grep -v '^$' | paste -sd ',' - | sed 's/,/, /g')
+  if [[ -z "$RAN" ]]; then warn "no check runs on the last PRs — skipped"
+  elif [[ -z "$MISSING" ]]; then pass "every check run on the last $(wc -l <<<"$PRS" | tr -d ' ') PR(s) is required"
+  else fail "run on PRs but not required: $MISSING — a failing non-required check still lets a PR merge"; fi
+fi
+echo
+
+echo "## Production environment"
+PROD=$(gh api "repos/$REPO/environments" --jq '.environments[]? | select(.name | ascii_downcase == "production") | .name' 2>/dev/null | head -1)
+if [[ -z "$PROD" ]]; then
+  pass "no production environment"
+else
+  IFS=$'\t' read -r CUSTOM PROTECTED < <(gh api "repos/$REPO/environments/$PROD" --jq \
+    '[(.deployment_branch_policy.custom_branch_policies // "none"), (.deployment_branch_policy.protected_branches // "none")] | @tsv')
+  if [[ "$CUSTOM" == true ]]; then
+    ALLOWED=$(gh api "repos/$REPO/environments/$PROD/deployment-branch-policies" --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | join(",")')
+    expect "$PROD environment deploys from" "$ALLOWED" "branch:$BRANCH" "only $BRANCH may use production's secrets"
+  elif [[ "$PROTECTED" == true ]]; then
+    pass "$PROD environment deploys from protected branches only"
+  else
+    fail "$PROD environment deploys from any branch — a pushed branch's workflow can read production's secrets; limit it to $BRANCH"
+  fi
 fi
 echo
 

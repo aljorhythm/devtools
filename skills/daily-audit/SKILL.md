@@ -1,6 +1,6 @@
 ---
 name: daily-audit
-description: "Once a day, check a set of repos for what slipped through: a failing default branch, stale or failing PRs, UI changes merged without screenshots, an own skill edited without its skills-lock.json, devtools pins behind. Reports in one fixed format and fixes only what's clear-cut, as PRs. Use when asked for the daily audit, or from a daily schedule."
+description: "Once a day, check a set of repos for what slipped through: a failing default branch, stale or failing PRs, PRs merged with failing checks, UI changes merged without screenshots, an own skill edited without its skills-lock.json, devtools pins behind. Reports in one fixed format and fixes only what's clear-cut, as PRs. Use when asked for the daily audit, or from a daily schedule."
 ---
 
 # Daily audit
@@ -20,11 +20,12 @@ too much machinery, 2026-12-13.)*
 "$SKILL_DIR/scripts/daily-audit.sh" owner/repo [owner/repo ...]     # SINCE=24h by default; e.g. SINCE=3d after a break
 ```
 
-Read-only. Per repo it prints the default branch's latest run of each workflow, the open PRs (age, checks, merge state),
-the PRs merged since then (files, images, a "No UI change" line), whether `skills-lock.json` matches the repo's own
-`skills/`, and which devtools pins are behind, and which repo settings fail `github-audit` (merge methods, branch protection,
-deleting head branches on merge). A setting is a rule GitHub enforces, so it's checked here rather than written down
-and remembered. *(Source: the user asked for rules like "delete head branches on merge" to be deterministic, 2026-12-21.)*
+Read-only. Per repo it prints the default branch's latest run of each workflow, the open PRs (age, checks, merge
+state), the PRs merged since then (files, images, a "No UI change" line, and checks that failed on the merged head),
+whether `skills-lock.json` matches the repo's own `skills/`, and which devtools pins are behind, and which repo
+settings fail `github-audit` (merge methods, branch protection, required checks, the production environment, deleting
+head branches on merge). A setting is a rule GitHub enforces, so it's checked here rather than written down and
+remembered. *(Source: the user asked for rules like "delete head branches on merge" to be deterministic, 2026-12-21.)*
 
 ## 2. Judge
 
@@ -34,6 +35,10 @@ and remembered. *(Source: the user asked for rules like "delete head branches on
 - **Merged without screenshots:** for each merged PR with no images and no "No UI change" line, look at its diff and
   decide whether it changed what the app shows. Docs, todos, locks, CI and pure logic with tests don't. Name the ones
   that did.
+- **Merged with failing checks:** a merged PR whose head commit has a check that failed or timed out. It merged
+  because that check isn't required; name the PRs and checks, and say whether the check should be required (see
+  `github-audit`) or was a close-time job such as a teardown. *(Source: a private app's PRs merged with a failing
+  preview deploy because only some of its checks were required, 2026-12-21.)*
 - **skills-lock.json differs:** an own skill was edited without the lock.
 - **Pins behind:** devtools changed a skill after the repo's lock did.
 - **Settings off:** a repo setting differs from `github-audit`'s style.
@@ -55,6 +60,7 @@ all clear:
 - **main:** failing: CI on abc1234, a flaky browser test (link) | all passing
 - **PRs:** #12 failing check e2e; #9 open 4 days
 - **Merged without screenshots:** #14 changed the profile header (components/header.tsx)
+- **Merged with failing checks:** #13, #11 (Deploy preview): not a required check
 - **Skills:** skills-lock.json differs (tack-tdd): opened #15 | devtools pins behind: dev-loop, check-prs
 - **Settings:** delete_branch_on_merge = false (want true)
 ```
