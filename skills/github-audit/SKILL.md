@@ -13,7 +13,7 @@ compatibility: "Requires gh (authenticated, with admin rights on the repo to app
 
 ## The style
 
-The reference repo is `shiponlywhat/nolja`, which passes every check.
+The style below is what a reference repo of the user's passes in full.
 
 **Only linear history**
 - Rebase is the one merge method: no merge commits, no squash merges.
@@ -34,7 +34,7 @@ The reference repo is `shiponlywhat/nolja`, which passes every check.
 - **Head branches are deleted on merge** (`delete_branch_on_merge`). GitHub then retargets PRs stacked on
   the merged branch to the default branch. Branch protection only guards the default branch, so without
   this a stacked PR can merge into its stale base, past failing checks, and never reach the default branch.
-  *(Source: shiponlywhat/nolja #504, #505 and #470 merged into a merged PR's leftover branch, 2026-12-21.)*
+  *(Source: three PRs in a private app merged into a merged PR's leftover branch, 2026-12-21.)*
 
 **Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
 settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
@@ -78,7 +78,7 @@ job blocks every PR forever.
   gh pr checks <n>    # or: gh api repos/<owner/repo>/commits/<sha>/check-runs --jq '.check_runs[].name'
   ```
 
-- Optional, and recommended where protection is BLOCKED: a rebase check job (as in nolja's `ci.yml`):
+- Optional, and recommended where protection is BLOCKED: a rebase check job:
 
   ```yaml
   rebase-check:
