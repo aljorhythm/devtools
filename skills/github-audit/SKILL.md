@@ -1,6 +1,6 @@
 ---
 name: github-audit
-description: "Audit a GitHub repo's settings against my style — only linear history (rebase-merge only, linear history required, no force pushes) and the pipeline must pass (CI on PRs, required status checks, auto-merge) — report PASS/FAIL per setting, and fix them only after confirmation. Use when asked to audit, check or set up a repo's GitHub settings, branch protection, merge methods, required checks, or to make a repo match my conventions."
+description: "Audit a GitHub repo's settings against my style — only linear history (rebase-merge only, linear history required, no force pushes), the pipeline must pass (CI on PRs, every PR check required, auto-merge) and production secrets only reach the default branch — report PASS/FAIL per setting, and fix them only after confirmation. Use when asked to audit, check or set up a repo's GitHub settings, branch protection, merge methods, required checks, or to make a repo match my conventions."
 compatibility: "Requires gh (authenticated, with admin rights on the repo to apply fixes). Branch protection on private repos needs GitHub Pro or an org with a paid plan."
 ---
 
@@ -35,6 +35,17 @@ The style below is what a reference repo of the user's passes in full.
   the merged branch to the default branch. Branch protection only guards the default branch, so without
   this a stacked PR can merge into its stale base, past failing checks, and never reach the default branch.
   *(Source: three PRs in a private app merged into a merged PR's leftover branch, 2026-12-21.)*
+- **Every check that runs on PRs is required.** A check that runs but isn't required can fail and the PR still
+  merges, so "the pipeline must pass" only holds for the checks listed. The audit samples the last five open or
+  merged PRs and fails on any check name that ran on them but isn't required; checks skipped on every sampled PR,
+  and runs that start when a PR closes (a teardown), don't count. *(Source: a private app's PRs merged with a
+  failing preview deploy because only some of its checks were required, 2026-12-21.)*
+
+**Production secrets only reach the default branch**
+- An environment named `production` (any case) only accepts deployments from the default branch: custom branch
+  policies listing exactly the default branch, or protected branches only. An environment any branch can use lets
+  a workflow on any pushed branch read production's secrets, before review. *(Source: a private app's production
+  environment accepted every branch until it was limited to its default branch, 2026-12-21.)*
 
 **Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
 settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
@@ -111,13 +122,38 @@ gh api -X PUT repos/<owner/repo>/branches/<default>/protection --input - <<'EOF'
 EOF
 ```
 
-**d. Re-run the audit and show the result.** Done means the audit reports "matches the style", or only
+**d. Require every check that runs on PRs.** Replace the list with every name the audit found plus the ones
+already required (the list is the whole set, not an addition):
+
+```bash
+gh api -X PATCH repos/<owner/repo>/branches/<default>/protection/required_status_checks --input - <<'EOF'
+{ "strict": false, "contexts": ["<check name>", "<another check name>"] }
+EOF
+```
+
+A check gated by `paths` (on the workflow's trigger) can't be required: on a PR that doesn't touch those paths it
+never reports, and the PR waits forever. Make its workflow run on every PR and skip the job instead (a job-level
+`if:` on a scope job's output); a skipped required check counts as passed. Then require it.
+
+**e. Limit production to the default branch:**
+
+```bash
+gh api -X PUT repos/<owner/repo>/environments/production --input - <<'EOF'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+EOF
+gh api -X POST repos/<owner/repo>/environments/production/deployment-branch-policies -f name=<default> -f type=branch
+```
+
+Drop any other branch policy it lists (`gh api repos/<owner/repo>/environments/production/deployment-branch-policies`,
+then `-X DELETE .../deployment-branch-policies/<id>`).
+
+**f. Re-run the audit and show the result.** Done means the audit reports "matches the style", or only
 BLOCKED/WARN items the user has accepted.
 
 ## Rules
 
 - **Read-only by default.** Never PATCH or PUT repo settings without an explicit yes for that repo.
-- **Only require checks that exist and pass**, or PRs block forever.
+- **Only require checks that exist and pass**, or PRs block forever: check names on a recent PR before requiring them.
 - `enforce_admins: true` binds the owner too: direct pushes to the default branch stop working. Mention this
   before applying.
 - **Don't rewrite published default-branch history** to remove old merge commits.

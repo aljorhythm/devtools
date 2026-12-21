@@ -7,10 +7,12 @@
 # Per repo:
 #   - main: the latest run of each workflow on the default branch, failures first
 #   - open PRs: age, checks, merge state
-#   - merged since SINCE: changed files, and whether the description has images or a "No UI change" line
+#   - merged since SINCE: changed files, whether the description has images or a "No UI change" line, and any
+#     check run that failed or timed out on the head commit (it merged with failing checks)
 #   - skills-lock.json: whether re-adding the repo's own skills/ changes it (an edit without the lock)
 #   - devtools pins: skills locked from aljorhythm/devtools whose source changed after the lock did
-#   - settings: github-audit's checks (merge methods, branch protection, delete head branches) that fail
+#   - settings: github-audit's checks (merge methods, branch protection, required checks, production environment,
+#     delete head branches) that fail
 set -uo pipefail
 
 SINCE=${SINCE:-24h}
@@ -45,7 +47,7 @@ for repo in "$@"; do
           "  - [#\(.number)](\(.url)) \(.title[0:70]): \(if $h >= 48 then "\($h / 24 | floor)d" else "\($h)h" end) old, checks \($c), \(.mergeStateStatus)\(if .isDraft then ", draft" else "" end)" end'
 
   echo "- **Merged since $since_iso:**"
-  merged=$(gh pr list --repo "$repo" --state merged --limit 50 --search "merged:>=$since_iso" --json number,title,url,body)
+  merged=$(gh pr list --repo "$repo" --state merged --limit 50 --search "merged:>=$since_iso" --json number,title,url,body,headRefOid)
   if [ "$(jq length <<<"$merged")" = 0 ]; then echo "  - none"; fi
   jq -c '.[]' <<<"$merged" | while read -r pr; do
     num=$(jq -r .number <<<"$pr")
@@ -55,6 +57,9 @@ for repo in "$@"; do
     files=$(gh pr diff "$num" --repo "$repo" --name-only 2>/dev/null | head -n 12 | paste -sd ' ' -)
     echo "  - [#$num]($(jq -r .url <<<"$pr")) $(jq -r '.title[0:70]' <<<"$pr"): images $imgs, says no UI change: $noui"
     echo "    files: ${files:-?}"
+    failed=$(gh api "repos/$repo/commits/$(jq -r .headRefOid <<<"$pr")/check-runs?per_page=100" \
+      -q '[.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | unique | join(", ")' 2>/dev/null)
+    [ -n "$failed" ] && echo "    **merged with failing checks:** $failed"
   done
 
   echo "- **skills-lock.json:**"
