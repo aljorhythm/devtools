@@ -9,8 +9,9 @@
 // away from a branch whose PR merged or closed, and only with no uncommitted changes. Output: Markdown in a
 // fixed order; the same state gives the same report. Exits 1 if the sync failed.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // ---- pure helpers (tested) ----
 
@@ -392,4 +393,6 @@ export function main(argv: string[]): number {
   return status.startsWith("failed") ? 1 : 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(main(process.argv.slice(2)));
+// Run directly, not imported by its tests. Compared by real path: an installed skill is reached through a symlink
+// (.claude/skills/<name> -> ../../.agents/skills/<name>), and Node resolves it in import.meta.url but not in argv[1].
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
