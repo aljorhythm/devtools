@@ -11,7 +11,7 @@
 // DOPPLER_* variables are removed from its environment (so a `doppler run` child doesn't inherit them either),
 // --no-read-env makes the CLI ignore any others, and the explicit flags beat a `doppler setup` for any folder. A
 // session worktree is a new folder no `doppler setup` linked, so a bare `doppler run` there reached the machine's
-// default. (Source: yat6-me 093c1a6, after a session defaulted to another project and keys that were there looked
+// default. (Source: a private app, after a session defaulted to another project and keys that were there looked
 // missing, 2026-12-13; generalised with --app, 2026-12-20.)
 import { spawnSync } from "node:child_process";
 

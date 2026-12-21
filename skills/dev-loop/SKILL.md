@@ -9,7 +9,7 @@ description: "The engineering loop for an app repo: pick a work item from todo/,
 > [`aljorhythm/devtools` → `skills/dev-loop`](https://github.com/aljorhythm/devtools/tree/master/skills/dev-loop)
 > and is installed from there. **Raise any change as a PR to that repo.**
 
-The same loop in every app. Each app names its own commands with its prefix (`tack-check`, `yat6-check`, …);
+The same loop in every app. Each app names its own commands with its prefix (`tack-check`, …);
 `<app>` below stands for it. The app's CLAUDE.md (or AGENTS.md) lists them and anything particular to the app:
 where the two differ, the app wins.
 
@@ -61,9 +61,9 @@ where the two differ, the app wins.
 6. **Ship** with `ship-changes`: one commit, push, open the PR assigned to the user. **The user merges:** never
    push to `main`, never merge a PR, never start a prod deploy.
    **Commands, not prose:** hand-offs, PR bodies, docs, work items and error messages give the exact runnable
-   command, the app's `<app>-*` one where it exists (`yat6-secret-set prod YAT6_GOOGLE_CLIENT_SECRET`), not prose
+   command, the app's `<app>-*` one where it exists (`<app>-secret-set prod GOOGLE_CLIENT_SECRET`), not prose
    naming the project, config and key. A step done by hand more than once becomes an `<app>-*` command first.
-   *(Source: yat6-me #208, "instead of saying which project, what key, just use a command example or command
+   *(Source: a private app's PR, "instead of saying which project, what key, just use a command example or command
    script", 2026-12-20.)*
 7. **Listen, don't stop.** Opening the PR isn't the end of the item. Right after, listen to its events in the
    background, then read the PR once (events from before the listener started are missed):
