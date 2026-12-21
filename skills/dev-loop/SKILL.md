@@ -20,7 +20,7 @@ where the two differ, the app wins.
    merged for it), installs dependencies and skills only if they changed, and reports what landed: read its
    **Needs action** and updated skills before starting. A checkout left on a merged branch keeps its old lock, so
    new or updated skills never arrive. *(Source: the remote dev VM's tack checkout sat on merged tack #79 without
-   `parallelize`, and sedapp's had no skills installed, 2026-12-11.)*
+   `parallelize`, and another app's had no skills installed, 2026-12-11.)*
    Without the skill: `git switch main && git pull --ff-only`, then the app's skills install
    (`npx skills install --frozen-lockfile`; skills 1.11 dropped `-y` on `install`).
    **In a worktree**, `main` is checked out elsewhere and `git switch main` fails: `git fetch origin main`, then
@@ -34,7 +34,7 @@ where the two differ, the app wins.
    served checkout, was never synced; devtools #54, 2026-12-20.)* Each
    repo wires it in its committed `.claude/settings.json`. A new session's worktree has no `.claude/skills/` (it's
    git-ignored, and Remote Control's worktrees don't copy it), so each hook command falls back to the main
-   checkout's installed copy. *(Source: a sedapp session worktree on the remote dev VM had no skills, so none of these
+   checkout's installed copy. *(Source: a private app's session worktree on the remote dev VM had no skills, so none of these
    hooks ran there; devtools #54, 2026-12-20.)*
 
    ```json
