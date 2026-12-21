@@ -107,6 +107,9 @@ where the two differ, the app wins.
    - **Before editing the branch again** (a fix, review feedback, a new change), pull the latest `main` into it
      and read the skill and doc changes that landed (`ship-changes`' `pull-base.sh`).
    - **One writer per branch:** don't push to or rebase another session's branch.
+   - **Force-pushed a branch other PRs are stacked on?** Rebase them onto it straight away: until then GitHub
+     shows the whole stack as their changes. *(Source: a private app's stacked PRs; a reviewer was confused by a
+     PR's diff listing files from the PR beneath it, 2026-12-20.)*
 
 ## Along the way
 
