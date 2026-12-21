@@ -187,7 +187,7 @@ await browser.close()
 node cover.mjs console.png console-covered.png 1040,8,1272,48   # one box per rectangle to cover
 ```
 
-*(Source: yat6-me #203, Google console screenshots with the owner's email covered before upload, 2026-12-20.)*
+*(Source: a private app's PR, Google console screenshots with the owner's email covered before upload, 2026-12-20.)*
 
 ## Uploading and adding to the PR
 
@@ -210,7 +210,7 @@ doppler run -- bash "$SKILL_DIR/scripts/upload-evidence.sh" .screenshots/home.pn
 - Check the keys are present **without printing them**:
   `doppler run -- bash -c 'test -n "$CLOUDINARY_API_KEY" && echo ok'`.
 
-*(Source: yat6-me PR #3, 2026-11-29. The `export` block that used to be here was flagged by the skills.sh Snyk
+*(Source: a private app's PR, 2026-11-29. The `export` block that used to be here was flagged by the skills.sh Snyk
 audit (W007) for putting secrets in shell commands, 2026-12-09.)*
 
 Each call verifies the asset is a public `200 image/*` (aborting if not — a
@@ -280,7 +280,7 @@ For GitLab, edit the MR description (`PUT /projects/:id/merge_requests/:iid`,
     | while read -r u; do curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "$u"; done
   ```
 
-  A successful upload doesn't prove the image renders. *(Source: yat6-me PR #3, 2026-11-29.)*
+  A successful upload doesn't prove the image renders. *(Source: a private app's PR, 2026-11-29.)*
   When you see this, stop retrying external URLs. The only thing GitHub embeds is
   its **own** attachments: drag-drop the file into the PR editor → a
   `github.com/user-attachments/…` URL (this needs the web UI, so a headless agent

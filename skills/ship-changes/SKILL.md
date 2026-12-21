@@ -68,12 +68,12 @@ commit you pushed:
   || gh pr view --json state,mergedAt     # merged meanwhile? move the change to a fresh branch from the target
 ```
 
-*(Source: yat6-me #3 was merged seconds before an amend was pushed. CI found no run for the new commit, and the
+*(Source: a private app's PR was merged seconds before an amend was pushed. CI found no run for the new commit, and the
 PR's head stayed on the old one, 2026-11-29.)*
 
 The same goes for **editing the PR's description or title** (`gh pr edit`): check it's still open first. A merged
 PR's description is its record; describing work that isn't in it misleads whoever reads it later. *(Source:
-yat6-me #42 merged mid-work and its description was then edited to describe the next change, 2026-12-06.)*
+another of its PRs merged mid-work and its description was then edited to describe the next change, 2026-12-06.)*
 
 **Then pull the target before editing.** A PR that's behind but doesn't conflict can merge as it is: don't rebase
 it just to catch up. But before you edit the branch again (a fix, review feedback, a new change), rebase it onto
@@ -150,7 +150,7 @@ stops with an exit code instead of guessing:
    if it fails or never starts).
 
 It also checks with `git patch-id` that the rebase left your change unchanged, unless you resolved conflicts.
-The manual steps below are what it automates. *(Source: aljorhythm/devtools #13 and yat6-me #3, 2026-11-29.)*
+The manual steps below are what it automates. *(Source: aljorhythm/devtools #13 and a private app's PR, 2026-11-29.)*
 
 **No commit exists (0 0):**
 ```bash
@@ -240,7 +240,7 @@ branch instead of the target. If work depends on unmerged work, wait for it to l
 **Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
 section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
 For a **fix**, show **before and after** on data where the bug is visible; default screenshots can miss it
-entirely. No UI change: paste the test output or a curl response instead. *(Source: yat6-me PR #25 shipped a
+entirely. No UI change: paste the test output or a curl response instead. *(Source: a private app's PR shipped a
 chart-label fix with no screenshots; its default six-week shots wouldn't have shown the bug, 2026-12-03.)*
 
 **Quick detection:**
@@ -264,7 +264,7 @@ gh run watch "$ID" --exit-status
 gh pr view --json mergeStateStatus -q .mergeStateStatus                              # CLEAN when mergeable
 ```
 
-*(Source: yat6-me PR #1, 2026-11-29.)*
+*(Source: a private app's first PR, 2026-11-29.)*
 
 ---
 
