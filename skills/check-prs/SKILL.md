@@ -54,6 +54,11 @@ Grouped by repo, sorted by PR number, one block per PR:
 - **Checks.** A failing check that also fails on the tip of the base branch is marked
   `also failing on main: pipeline?`: the failure is probably the pipeline's (a runner image, a secret, a
   flaky deploy), not the PR's. Look at the logs before saying which (`gh run view --log-failed`).
+  A check that failed in seconds with **no steps and no log** never started: `gh run view <run id>` says why
+  under ANNOTATIONS. "Recent account payments have failed or your spending limit needs to be increased" blocks
+  every workflow on the account until its owner fixes billing: say so, rather than re-run or call it the PR's.
+  *(Source: a private app's checks and production deploy didn't start for an hour; the log fetch said
+  `BlobNotFound`, the annotation said why, 2026-12-23.)*
 - **Rebase.** Commits on the base branch since the PR's merge base (`gh api repos/R/compare/<head>...<base>`).
   Being behind only blocks a merge in a repo that requires branches to be up to date (GitHub then says
   `BEHIND`); otherwise it's reported as "not needed", for information. A clean rebase is
