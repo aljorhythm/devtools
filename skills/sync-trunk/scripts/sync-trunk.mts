@@ -383,7 +383,11 @@ export function main(argv: string[]): number {
       for (const f of ["skills-lock.json", "pnpm-workspace.yaml"]) {
         if (ok(["ls-files", "--error-unmatch", f]) && !ok(["diff", "--quiet", "--", f]) && ok(["checkout", "-q", "--", f])) actions.push(`restored ${f}`);
       }
-      if (existsSync(".agents") && !ok(["ls-files", "--error-unmatch", ".agents"])) rmSync(".agents", { recursive: true, force: true });
+      // A stray .agents/ (the skills CLI's copy) would dirty the checkout: remove it. An ignored one is where the installed
+      // skills live (.claude/skills/<name> links into it), so it stays. (Source: a private app's checkout lost every
+      // skill on each sync until it was reinstalled, 2026-12-21 to 2026-12-23.)
+      if (existsSync(".agents") && !ok(["ls-files", "--error-unmatch", ".agents"]) && !ok(["check-ignore", "-q", ".agents"]))
+        rmSync(".agents", { recursive: true, force: true });
     } else if (depFiles.length || skillFiles.length) {
       actions.push("installs skipped (--no-install): run the app's install and skills install");
     }

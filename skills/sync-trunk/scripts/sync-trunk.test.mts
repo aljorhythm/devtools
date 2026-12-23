@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -125,6 +125,47 @@ test("syncs a clone that's behind, and only that repo", () => {
     r = run(me);
     assert.match(r.stdout, /^## me: skipped \(1 uncommitted change/);
     assert.equal(spawnSync("git", ["diff", "--quiet"], { cwd: me }).status, 1, "the uncommitted change is still there");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// After a sync that installs, an ignored .agents/ (where the skills CLI installs; .claude/skills links into it) stays;
+// one git doesn't ignore would dirty the checkout, so it goes.
+test("keeps an ignored .agents/ after a sync, removes one that isn't ignored", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sync-trunk-agents-"));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+  const sh = (cwd: string, ...args: string[]) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8", env });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  const script = fileURLToPath(new URL("./sync-trunk.mts", import.meta.url));
+  const skill = (me: string) => join(me, ".agents", "skills", "x", "SKILL.md");
+  try {
+    for (const [name, ignore] of [["ignored", ".agents/\n"], ["stray", ""]] as const) {
+      const origin = join(dir, `${name}.git`);
+      const up = join(dir, `${name}-up`);
+      const me = join(dir, name);
+      sh(dir, "init", "-q", "--bare", "-b", "main", origin);
+      sh(dir, "clone", "-q", origin, up);
+      writeFileSync(join(up, ".gitignore"), ignore);
+      writeFileSync(join(up, "a.txt"), "1\n");
+      sh(up, "add", ".");
+      sh(up, "commit", "-q", "-m", "feat: first");
+      sh(up, "push", "-q", "origin", "HEAD:main");
+      sh(dir, "clone", "-q", origin, me);
+      writeFileSync(join(up, "a.txt"), "2\n");
+      sh(up, "commit", "-q", "-am", "fix: two");
+      sh(up, "push", "-q", "origin", "HEAD:main");
+      mkdirSync(join(me, ".agents", "skills", "x"), { recursive: true });
+      writeFileSync(skill(me), "# x\n");
+
+      // With installs on: nothing to install here (no dependency or skill changes), so nothing reaches the network.
+      const r = spawnSync(process.execPath, [script], { cwd: me, encoding: "utf8", env: { ...env, GH_TOKEN: "" } });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, new RegExp(`^## ${name}: synced`));
+      assert.equal(existsSync(skill(me)), name === "ignored", `${name}: .agents/ ${name === "ignored" ? "kept" : "removed"}`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
