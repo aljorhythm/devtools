@@ -101,7 +101,8 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
   service template; Claude settings and shell wrappers (below).
 - `connect.sh`: gives `dev` its own Doppler login (you approve it in the browser; never a copy of yours), joins
   Tailscale with `TAILSCALE_AUTHKEY`,
-  makes `gh` the git credential helper.
+  makes `gh` the git credential helper, and sets `dev`'s global git identity to `GH_TOKEN`'s user (GitHub's
+  noreply address), keeping one already set.
 - `add-app.sh <list> [app]` (as `dev`): clone, `mise trust`, `doppler setup`, the app's install command,
   restore tracked files installs rewrite, answer the folder-trust prompt once, start the service.
 - `claude-rc@.service`: runs under `doppler run`, so sessions get `GH_TOKEN` in memory only;
@@ -161,6 +162,10 @@ stayed, which held copies of its token.)*
 - Long installs over one SSH connection drop after about half an hour: they run in tmux on the VM.
 - mise in `.bashrc` doesn't reach systemd or scripts: the shims go on `PATH` in `.profile`. Root can't use
   `dev`'s shims: call its Node with `mise where node`.
+- Commits take their author from git config, not from `GH_TOKEN`: without a global identity, a session sets a
+  repo-local one of its own choosing. `connect.sh` sets the global one; a session never sets `user.name` or
+  `user.email` itself. *(Source: an app's commits on the VM were authored "Claude", pushed with the user's token,
+  2026-12-23.)*
 - Submodule URLs are SSH; with `gh`'s HTTPS login, `git config --global url.https://github.com/.insteadOf git@github.com:`.
 - Doppler's self-update needs gpg: pass `--no-check-version`.
 - Give each machine its own Doppler login. A token copied to a server is the same token: `doppler logout` on the

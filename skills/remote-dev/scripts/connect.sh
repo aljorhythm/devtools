@@ -4,6 +4,8 @@
 # - Doppler: the server's own login for its `dev` user, approved in your browser (the one bootstrap credential).
 # - Tailscale: joins with TAILSCALE_AUTHKEY from Doppler remote-dev/dev.
 # - GitHub: sessions get GH_TOKEN from Doppler at run time (see claude-rc@.service); gh is the git helper.
+# - Git identity: the global user.name and user.email are GH_TOKEN's user, with GitHub's noreply address, so commits
+#   carry your name and no session picks its own. One already set is kept.
 set -euo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/target.sh"
 
@@ -22,4 +24,13 @@ doppler secrets get TAILSCALE_AUTHKEY --plain --project remote-dev --config dev 
   vm 'sudo tailscale up --ssh --hostname '"$NAME"' --auth-key "$(cat)" && echo "tailscale: $(tailscale ip -4)"'
 
 vm 'sudo -iu dev bash -lc "gh auth setup-git >/dev/null 2>&1 || git config --global credential.https://github.com.helper \"!gh auth git-credential\"; doppler run -p remote-dev -c dev --no-check-version -- gh api user -q \"\\\"github: \\\" + .login\""'
+# Without a global identity each session sets its own: one committed as "Claude <noreply@anthropic.com>", 2026-12-23.
+vm 'sudo -iu dev bash -ls' <<'IDENTITY'
+if [ -z "$(git config --global user.email)" ]; then
+  u=$(doppler run -p remote-dev -c dev --no-check-version -- gh api user)
+  git config --global user.name "$(jq -r '.name // .login' <<<"$u")"
+  git config --global user.email "$(jq -r '"\(.id)+\(.login)@users.noreply.github.com"' <<<"$u")"
+fi
+echo "git: commits as $(git config --global user.name)"
+IDENTITY
 echo "Next: log in to Claude on the VM (claude auth login), then add the apps."
