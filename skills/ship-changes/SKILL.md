@@ -237,6 +237,12 @@ branch instead of the target. If work depends on unmerged work, wait for it to l
 
 **Issues:** if the repo tracks work in issues, reference the one this resolves in the body (`Closes #N`).
 
+**Problem and sequence:** every PR body has a `## Problem, and if we don't do this` section (the problem it
+solves, and what goes wrong if it isn't merged: who notices, and what) and a `## Sequence` section (the flow it
+changes, as a Mermaid `sequenceDiagram`: who calls whom, in order; "No flow change" for docs, config or a
+template). Fill in the repo's PR template where it has these sections. *(Source: a private app's PR template
+added both; the user had them made the rule for every repo, 2026-12-23.)*
+
 **Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
 section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
 For a **fix**, show **before and after** on data where the bug is visible; default screenshots can miss it
