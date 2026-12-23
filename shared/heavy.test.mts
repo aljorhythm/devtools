@@ -52,6 +52,16 @@ test("a second command waits for the first one's slot", async () => {
   assert.match(waited[1], /waiting for a heavy-command slot/);
 });
 
+test("a command inside a held slot runs at once, in its parent's slot, and leaves it held", () => {
+  const dir = fresh();
+  const env = { ...process.env, HEAVY_DIR: dir, HEAVY_SLOTS: "1" };
+  const inner = `node ${SCRIPT} sh -c 'echo "$HEAVY_SLOT"; test -d "$HEAVY_SLOT"'`;
+  const r = spawnSync("node", [SCRIPT, "sh", "-c", `${inner} && test -d "$HEAVY_SLOT"`], { env, encoding: "utf8", timeout: 10_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), join(dir, "slot-1"));
+  assert.equal(existsSync(join(dir, "slot-1")), false);
+});
+
 test("without a command it says how to use it", () => {
   const r = spawnSync("node", [SCRIPT], { encoding: "utf8" });
   assert.equal(r.status, 2);
