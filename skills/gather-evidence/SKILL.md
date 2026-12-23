@@ -8,7 +8,7 @@ compatibility: "Requires a Chromium/Playwright install and gh 2.99 or newer (for
 
 > **Skill home / raising changes.** This skill lives in
 > [`aljorhythm/devtools` → `skills/gather-evidence`](https://github.com/aljorhythm/devtools/tree/master/skills/gather-evidence)
-> and is installed into `~/.claude/skills/` from there. **Raise any change as a PR
+> and each repo installs it from there with `npx skills`, pinned in its `skills-lock.json`. **Raise any change as a PR
 > to that repo** — not to a project that merely uses the skill. (Edits in a
 > consuming repo's checkout are local only and get overwritten on the next sync.)
 
@@ -20,14 +20,12 @@ rewrites its path to an image that renders inline and is visible **only to peopl
 with access to the repo**. See [Uploading and adding to the PR](#uploading-and-adding-to-the-pr).
 
 **Reusable across repos.** This skill is self-contained — it makes no assumption
-about the host project's build system. Install it once at user scope
-(`~/.claude/skills/gather-evidence/`) and it works in any repo; the only
-per-machine need is `gh` 2.99 or newer, logged in with write access to the repo. Because the working
-directory will be the *target* repo, invoke the uploader by its path inside the
-skill, not a cwd-relative one — set `SKILL_DIR` once:
+about the host project's build system. Each repo pins it in its own `skills-lock.json` and installs it with
+`npx skills` into its `.claude/skills/`; the only per-machine need is `gh` 2.99 or newer, logged in with write
+access to the repo. Invoke its scripts by their path inside the skill — set `SKILL_DIR` once, from the repo root:
 
 ```bash
-SKILL_DIR=~/.claude/skills/gather-evidence    # or <repo>/.claude/skills/gather-evidence
+SKILL_DIR=.claude/skills/gather-evidence
 ```
 
 Why `gh --attach` (not committing to the repo, not a public host): a private repo's

@@ -81,7 +81,7 @@ the latest target first, and skim what landed since: other PRs may have changed 
 you're about to follow.
 
 ```bash
-~/.claude/skills/ship-changes/scripts/pull-base.sh   # rebase onto the target; list what landed, flag skill/doc changes
+.claude/skills/ship-changes/scripts/pull-base.sh   # rebase onto the target; list what landed, flag skill/doc changes
 ```
 
 Read any skill or doc change it flags before editing. *(Source: the user, after requiring branches to be up to
@@ -138,8 +138,8 @@ git commit -m "docs: update API authentication guide"
 stops with an exit code instead of guessing:
 
 ```bash
-~/.claude/skills/ship-changes/scripts/update-pr.sh                 # amend with your changes, keep the message
-~/.claude/skills/ship-changes/scripts/update-pr.sh -m "type: …"    # …and replace the message
+.claude/skills/ship-changes/scripts/update-pr.sh                 # amend with your changes, keep the message
+.claude/skills/ship-changes/scripts/update-pr.sh -m "type: …"    # …and replace the message
 ```
 
 1. **Refuse:** the default branch, no PR, a PR that isn't open, or not exactly one commit (exit 2).

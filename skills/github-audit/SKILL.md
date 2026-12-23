@@ -54,7 +54,7 @@ settings are applied, PRs can land as merge commits that can only be removed by 
 ## 1. Audit (read-only)
 
 ```bash
-~/.claude/skills/github-audit/scripts/audit.sh <owner/repo>   # or run inside the repo with no argument
+.claude/skills/github-audit/scripts/audit.sh <owner/repo>   # from the repo root; with no argument, audits this repo
 ```
 
 It prints one line per setting (`PASS` / `FAIL` / `WARN` / `BLOCKED`) and exits 1 if anything is off-style.
