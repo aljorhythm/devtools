@@ -19,7 +19,7 @@ Personal dev tools: shell config, setup scripts, per-tool notes and shared agent
 `check-prs`, `parallelize`, `dev-loop`, `daily-audit` and `sync-trunk`.
 
 - Projects install them with `npx skills add aljorhythm/devtools -s <skill>` and pin the version in their `skills-lock.json`.
-- `my-skills.sh` installs them for the user globally: it removes all global skills, then runs `npx skills add "https://github.com/aljorhythm/devtools/tree/master/skills/<skill>" -g -y` for each one listed (currently `ship-changes`, `capture-learnings`, `check-prs` and `parallelize`: the ones about how to work in any repo). The remote dev VM runs it for its `dev` user.
+- `my-skills.sh` installs them for the user globally: it removes all global skills, then runs `npx skills add "https://github.com/aljorhythm/devtools/tree/master/skills/<skill>" -g -y` for each one listed (currently `ship-changes`, `capture-learnings`, `check-prs` and `parallelize`: the ones about how to work in any repo), and `pocketdiff` from its own repo, `aljorhythm/pocketdiff`. The remote dev VM runs it for its `dev` user.
 - Change a shared skill here, as a PR to this repo — never by editing a project's (or the global) installed copy. Projects pick up the change by updating their pin.
 
 ## Conventions
