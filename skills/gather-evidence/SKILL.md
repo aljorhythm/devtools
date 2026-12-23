@@ -64,6 +64,13 @@ seeded fixture — if the real backend can't reach the state you want to show, f
 back to a local build with mocks (below). Don't screenshot a stale preview from an
 older commit.
 
+**A preview's data may outlive its deploys.** Its database can keep what an earlier
+run wrote, across redeploys: a second run then finds two matching inputs, or waits
+for text an older change already set. Use values a rerun can't confuse, match
+exactly (`getByLabel('From', { exact: true })`), and say in the PR what was already
+there. *(Source: a private app's PR preview kept an earlier evidence run's changes,
+2026-12-22.)*
+
 ## Taking Screenshots
 
 Point Playwright at your chosen target — the deployed preview URL above, or a
