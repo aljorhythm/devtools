@@ -64,6 +64,19 @@ seeded fixture — if the real backend can't reach the state you want to show, f
 back to a local build with mocks (below). Don't screenshot a stale preview from an
 older commit.
 
+To check that the preview is at the PR's head, run this from a checkout of it (`gh`
+fills in `{owner}/{repo}`; the SHA must be the full one):
+
+```bash
+id=$(gh api "repos/{owner}/{repo}/deployments?sha=$(git rev-parse HEAD)" --jq '.[0].id')
+gh api "repos/{owner}/{repo}/deployments/$id/statuses" --jq '.[0].state'   # success once it's up
+```
+
+It works where the pipeline reports deployments to GitHub (Railway, Vercel and
+Netlify do). No id means none has been reported for that commit yet. *(Source: a
+private app's previews were checked by hand three times in one session, and a short
+SHA found nothing, 2026-12-22.)*
+
 ## Taking Screenshots
 
 Point Playwright at your chosen target — the deployed preview URL above, or a
