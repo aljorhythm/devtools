@@ -7,7 +7,8 @@
 //   node scripts/heavy.mts <command> [args ...]
 // HEAVY_SLOTS: how many heavy commands at once (default 2). HEAVY_DIR: where the slots are (default /tmp/heavy-slots).
 // A slot is a directory holding its holder's pid (mkdir is atomic). A slot whose holder has died is taken over, so a
-// killed run never blocks the others. Exits with the command's own status.
+// killed run never blocks the others. A command run inside a held slot (HEAVY_SLOT is set) runs at once, in its parent's
+// slot: an app's check that calls another wrapped command doesn't wait on itself. Exits with the command's own status.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,15 +66,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const dir = process.env.HEAVY_DIR || "/tmp/heavy-slots";
   const slots = Math.max(1, Number(process.env.HEAVY_SLOTS) || 2);
-  let slot = take(dir, slots, process.pid);
+  const nested = Boolean(process.env.HEAVY_SLOT);
+  let slot = nested ? process.env.HEAVY_SLOT : take(dir, slots, process.pid);
   if (!slot) {
     console.error(`waiting for a heavy-command slot (${slots} in ${dir}, held by pids ${holders(dir, slots).join(", ")})`);
     while (!(slot = take(dir, slots, process.pid))) await new Promise((r) => setTimeout(r, 2000));
   }
   const held = slot;
-  const release = () => rmSync(held, { recursive: true, force: true });
-  process.on("exit", release);
-  const child = spawn(cmd, args, { stdio: "inherit" });
+  if (!nested) process.on("exit", () => rmSync(held, { recursive: true, force: true }));
+  const child = spawn(cmd, args, { stdio: "inherit", env: { ...process.env, HEAVY_SLOT: held } });
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => child.kill(sig));
   child.on("error", (e) => {
     console.error(`${cmd}: ${e.message}`);
