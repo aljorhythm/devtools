@@ -189,6 +189,14 @@ node cover.mjs console.png console-covered.png 1040,8,1272,48   # one box per re
 
 *(Source: a private app's PR, Google console screenshots with the owner's email covered before upload, 2026-12-20.)*
 
+### Read every shot before uploading
+
+Open each image and read it as a reviewer would, not only to see that it was taken.
+Evidence runs find bugs the tests missed: a chart title cut off, a line that isn't
+drawn. Fix them in the PR, and keep a "before the fix" shot in its evidence.
+*(Source: reading a private app's PR screenshots found two such bugs, both fixed in
+that PR, 2026-12-22.)*
+
 ## Uploading and adding to the PR
 
 Credentials come from **Doppler**, injected per call with `doppler run --`. Never type a key or secret into a
