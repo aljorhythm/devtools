@@ -110,6 +110,13 @@ where the two differ, the app wins.
    - **Force-pushed a branch other PRs are stacked on?** Rebase them onto it straight away: until then GitHub
      shows the whole stack as their changes. *(Source: a private app's stacked PRs; a reviewer was confused by a
      PR's diff listing files from the PR beneath it, 2026-12-20.)*
+   - **The PR beneath merged?** Rebase onto the remote's main: `git fetch origin && git rebase origin/main`. After a
+     rebase merge, main has the same patch, so git drops the carried commit itself. After a squash merge, name
+     the old base instead: `git rebase --onto origin/main origin/<base branch>`, while that remote-tracking ref
+     is still there (a `fetch --prune` removes it once the branch is deleted). Fetch again just before pushing:
+     main may have moved meanwhile, and GitHub then shows a conflict and runs no checks. *(Source: a private
+     app's stacked PR, rebased after the PR beneath merged; main gained another merge before the push,
+     2026-12-23. Both commands tried in a throwaway repo.)*
 
 ## Along the way
 
