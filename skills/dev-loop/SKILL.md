@@ -65,6 +65,13 @@ where the two differ, the app wins.
    naming the project, config and key. A step done by hand more than once becomes an `<app>-*` command first.
    *(Source: a private app's PR, "instead of saying which project, what key, just use a command example or command
    script", 2026-12-20.)*
+   **A draft until it's ready to review:** open the PR as a draft (`gh pr create --draft`) whenever something is
+   still to come: the pipeline deploying its preview, screenshots to collect from it, a check to pass, another PR
+   it depends on. Mark it ready (`gh pr ready <n>`) only when the user could review and merge it as it stands:
+   checks green, evidence in the body. A PR that's complete when opened (docs, a work item) opens ready. Draft or
+   not, it's still listened to and finished: a draft is a PR on its way, never one parked. *(Source: the user,
+   2026-12-24: "when we are waiting for pipeline to deploy, waiting to collect screenshot and not ready to review,
+   the MR should be in a draft status".)*
 7. **Listen, don't stop.** Opening the PR isn't the end of the item. Right after, listen to its events in the
    background, then read the PR once (events from before the listener started are missed):
 
