@@ -124,7 +124,10 @@ and keeps `$HOME` between sessions (the rest of its machine is reset). Everythin
   (`"$(type -P claude)"`), not `command claude`: `doppler run` can't execute a shell builtin.
 - **Push past a failing pre-push hook:** auto mode refuses `git push --no-verify` unless allowed;
   settings allow `git push --no-verify` and `git push --force-with-lease --no-verify`.
-- A new session reads the current settings; one already open keeps those it started with.
+- A new session reads the current settings and skills; one already open keeps those it started with. After
+  installing an app's skills (its install command, or a skills pin moving), restart its service,
+  `systemctl --user restart claude-rc@<app>`, so the app's sessions start with them. *(Source: an app's session
+  started before its skills were installed and had no `sync-trunk`; a restart fixed it, 2026-12-24.)*
 
 ## Retire a server
 
