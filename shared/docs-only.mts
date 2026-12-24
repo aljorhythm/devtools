@@ -11,7 +11,8 @@
 //   input=$(cat)
 //   if docs=$(node scripts/docs-only.mts --pre-push <<<"$input"); then
 //     echo "Only documentation changed: documentation checks, not <app>-check."
-//     [ -z "$docs" ] || { mapfile -t f <<<"$docs"; node scripts/doc-check.mts "${f[@]}"; }
+//     f=(); while IFS= read -r l; do f+=("$l"); done <<<"$docs"   # not mapfile: macOS's bash 3.2 lacks it
+//     [ -z "$docs" ] || node scripts/doc-check.mts "${f[@]}"
 //     exit
 //   fi
 import { spawnSync } from "node:child_process";
