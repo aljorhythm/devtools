@@ -4,7 +4,8 @@
 #
 #   pr-listen-hook.sh opened   PostToolUse on Bash: right after `gh pr create`, says to start the listener now
 #   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
-#                              repo (any worktree), has no `gh event listen` running for it
+#                              repo (any worktree), has no `gh event listen` running for it. Drafts are left out: a
+#                              parked draft waits on something else, and a listener stops at the 2-hour task limit
 #
 # The listener wakes the session on a merge, a close, a review, a conflict, or the checks finishing (so it covers
 # waiting for CI too). Reads the hook's JSON on stdin; prints the hook's JSON answer; never fails the tool call.
@@ -37,13 +38,13 @@ stop)
   git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
   branches=$(git -C "$dir" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
   [ -n "$branches" ] || exit 0
-  prs=$(cd "$dir" && gh pr list --author @me --state open --limit 50 --json url,headRefName 2>/dev/null) || exit 0
+  prs=$(cd "$dir" && gh pr list --author @me --state open --limit 50 --json url,headRefName,isDraft 2>/dev/null) || exit 0
   missing=()
   while IFS=$'\t' read -r url branch; do
     [ -n "$url" ] || continue
     grep -qxF "$branch" <<<"$branches" || continue
     listening "$url" || missing+=("$url")
-  done < <(jq -r '.[] | [.url, .headRefName] | @tsv' <<<"$prs")
+  done < <(jq -r '.[] | select(.isDraft | not) | [.url, .headRefName] | @tsv' <<<"$prs")
   [ ${#missing[@]} -eq 0 ] && exit 0
   cmds=$(for u in "${missing[@]}"; do echo "  $(listen_cmd "$u")"; done)
   jq -nc --arg r "Open PRs without a listener: ${missing[*]}. Don't stop and wait: start one listener per PR in the background (Bash with run_in_background), then read each PR once:

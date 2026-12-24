@@ -87,7 +87,10 @@ where the two differ, the app wins.
    **Hooks make it happen every time,** since an instruction alone was skipped (no listeners were running on the
    remote dev VM with PRs open, 2026-12-13). `scripts/pr-listen-hook.sh`: after `gh pr create` it says to start the
    listener; when the session tries to stop with an open PR on one of its branches and no listener, it blocks the
-   stop and gives the commands. Each repo wires it in its committed `.claude/settings.json`:
+   stop and gives the commands. Draft PRs don't need one: a parked draft can sit for days, and a background
+   listener stops at the 2-hour task limit, so the hook only had sessions restart it again and again. *(Source: the
+   playbook session's parked draft PR, its listener restarted every 2 hours for the stop hook, 2026-12-24.)* Each
+   repo wires it in its committed `.claude/settings.json`:
 
    ```json
    {
