@@ -2,7 +2,10 @@
 // app. The playbook's agent-conform checks each copy's SHA-256 against devtools' at the playbook's pinned commit.
 // Documentation checks on the given files (CI passes the PR's changed files):
 //   - a work item (todo/*.md, not todo/README.md) has `status: now|next|later` frontmatter and a `# ` title;
-//   - every relative Markdown link in a .md file resolves to a file or folder, relative to the file.
+//   - every relative Markdown link in a .md file resolves to a file or folder, relative to the file;
+//   - no line in a ```mermaid block has a `;`: Mermaid reads it as the end of a statement, so the rest of the line
+//     breaks the diagram. Write `,` instead, or `#59;` for a real semicolon.
+// A PR description is checked the same way: write it to a file and run this on the file before creating the PR.
 //   node scripts/doc-check.mts <file>…
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -48,6 +51,22 @@ export function relativeLinks(text: string): string[] {
   return links.filter((l) => !/^(https?:|mailto:|#)/.test(l));
 }
 
+// Lines in ```mermaid blocks with a `;` outside an entity code (`#59;`, `#quot;`) and outside a `%%` comment.
+export function mermaidProblems(text: string): string[] {
+  const problems: string[] = [];
+  let mermaid = false;
+  text.split("\n").forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      mermaid = !mermaid && /^\s*(```|~~~)\s*mermaid\b/.test(line);
+      return;
+    }
+    if (!mermaid || /^\s*%%/.test(line)) return;
+    if (line.replace(/#\w+;/g, "").includes(";"))
+      problems.push(`line ${i + 1}: ';' ends a Mermaid statement and breaks the diagram: write ',' (or #59;)`);
+  });
+  return problems;
+}
+
 export function check(
   files: string[],
   exists = existsSync,
@@ -61,6 +80,7 @@ export function check(
     checked++;
     const text = read(f);
     if (f.startsWith("todo/") && f !== "todo/README.md") for (const m of workItemProblems(text)) errors.push({ file: f, message: m });
+    for (const m of mermaidProblems(text)) errors.push({ file: f, message: m });
     for (const link of relativeLinks(text)) {
       const target = link.split("#")[0].split("?")[0];
       if (target && !exists(join(dirname(f), target))) errors.push({ file: f, message: `broken link: ${link}` });

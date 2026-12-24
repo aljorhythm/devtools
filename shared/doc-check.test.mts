@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { workItemProblems, relativeLinks, check } from "./doc-check.mts";
+import { workItemProblems, relativeLinks, mermaidProblems, check } from "./doc-check.mts";
 
 test("a work item needs status frontmatter and a title", () => {
   assert.deepEqual(workItemProblems("---\nstatus: next\n---\n\n# Do it\n"), []);
@@ -26,4 +26,22 @@ test("a broken link and a bad work item are reported; other files and missing on
   const r = check(["todo/x.md", "todo/README.md", "script.sh", "deleted.md"], exists, (f) => f in files, (f) => files[f]);
   assert.equal(r.checked, 2);
   assert.deepEqual(r.errors.map((e) => e.message), ["work item must start with --- frontmatter", "broken link: gone.md#a"]);
+});
+
+test("a ';' in a mermaid block is reported by line; entity codes, comments and other blocks aren't", () => {
+  const md = [
+    "Prose; fine.", // 1
+    "```mermaid", // 2
+    "sequenceDiagram", // 3
+    "  A-->>C: 200 (read-only write: 403; unknown token: 401)", // 4
+    "  A-->>C: a real semicolon #59; and a #quot;quote#quot;", // 5
+    "  %% a comment; fine", // 6
+    "```", // 7
+    "```ts", // 8
+    "const x = 1;", // 9
+    "```", // 10
+  ].join("\n");
+  assert.deepEqual(mermaidProblems(md), ["line 4: ';' ends a Mermaid statement and breaks the diagram: write ',' (or #59;)"]);
+  const r = check(["body.md"], () => true, () => true, () => md);
+  assert.deepEqual(r.errors.map((e) => e.message), mermaidProblems(md));
 });

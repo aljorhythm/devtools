@@ -242,6 +242,11 @@ solves, and what goes wrong if it isn't merged: who notices, and what) and a `##
 changes, as a Mermaid `sequenceDiagram`: who calls whom, in order; "No flow change" for docs, config or a
 template). Fill in the repo's PR template where it has these sections. *(Source: a private app's PR template
 added both; the user had them made the rule for every repo, 2026-12-23.)*
+  - **Check the body before posting it:** write it to a file and run `node scripts/doc-check.mts <file>` (the
+    repo's copy of devtools' `shared/doc-check.mts`), then `gh pr create --body-file <file>`. It fails on a `;` in a
+    Mermaid block: Mermaid reads `;` as the end of a statement, so the diagram doesn't render. Write `,` instead, or
+    `#59;` for a real semicolon. *(Source: a private app's PR diagram broke on `403; unknown token: 401`, after an
+    earlier diagram broke on a `;` too, 2026-12-24.)*
 
 **Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
 section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
