@@ -3,6 +3,7 @@
 # remembered. Wire it in a repo's .claude/settings.json (see this skill's SKILL.md):
 #
 #   pr-listen-hook.sh opened   PostToolUse on Bash: right after `gh pr create`, says to start the listener now
+#                              and after a `sleep` followed by a look at a PR or its checks, says to listen instead
 #   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
 #                              repo (any worktree), has no `gh event listen` running for it
 #
@@ -23,6 +24,12 @@ command -v jq >/dev/null && command -v gh >/dev/null || exit 0
 case "${1:-}" in
 opened)
   cmd=$(jq -r '.tool_input.command // ""' <<<"$input")
+  # sleep, then look at a PR or its checks: that's polling for an event the listener delivers
+  if grep -qE '(^|[^[:alnum:]_-])sleep[[:space:]]+[0-9]' <<<"$cmd" \
+    && grep -qE 'check-runs|check-suites|gh pr (checks|view|status|list)|pulls/|commits/[^[:space:]]+/status' <<<"$cmd"; then
+    say PostToolUse "That slept, then looked at a PR or its checks: polling. The listener delivers the same thing as an event (checks done, merged or closed, a conflict, a review) with no waiting: $(listen_cmd "<pr-url>") in the background (Bash with run_in_background), then read the PR when it exits. If one is already running for this PR, wait for it. Don't sleep and look again."
+    exit 0
+  fi
   [[ "$cmd" == *"gh pr create"* ]] || exit 0
   url=$(jq -r '[.tool_response.stdout?, .tool_response.output?, (.tool_response | strings)] | map(select(. != null)) | join("\n")' <<<"$input" \
     | grep -oE 'https://github\.com/[^/ ]+/[^/ ]+/pull/[0-9]+' | tail -n 1)
