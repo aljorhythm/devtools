@@ -253,6 +253,9 @@ added both; the user had them made the rule for every repo, 2026-12-23.)*
 
 **Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
 section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
+Until then the PR is a **draft**: when the screenshots come from the PR's own preview, open it with
+`gh pr create --draft`, wait for the deploy, add the evidence, then `gh pr ready <n>`. Ready means the reviewer
+can review and merge it as it stands. *(Source: the user, 2026-12-24.)*
 For a **fix**, show **before and after** on data where the bug is visible; default screenshots can miss it
 entirely. No UI change: paste the test output or a curl response instead. *(Source: a private app's PR shipped a
 chart-label fix with no screenshots; its default six-week shots wouldn't have shown the bug, 2026-12-03.)*
