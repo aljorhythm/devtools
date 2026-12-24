@@ -1,13 +1,20 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { holders, take } from "./heavy.mts";
 
 const SCRIPT = join(import.meta.dirname, "heavy.mts");
-const fresh = () => mkdtempSync(join(tmpdir(), "heavy-"));
+const made: string[] = [];
+const fresh = () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-"));
+  made.push(dir);
+  return dir;
+};
+// Each test gets its own folder; none is left behind in the temp directory.
+after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 test("takes free slots until all are held", () => {
   const dir = fresh();
