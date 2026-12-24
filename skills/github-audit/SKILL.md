@@ -46,6 +46,12 @@ The style below is what a reference repo of the user's passes in full.
   policies listing exactly the default branch, or protected branches only. An environment any branch can use lets
   a workflow on any pushed branch read production's secrets, before review. *(Source: a private app's production
   environment accepted every branch until it was limited to its default branch, 2026-12-21.)*
+- **A package published on a GitHub Release** runs on the release's tag, not a branch, so an environment limited
+  to the default branch refuses the publish. Prefer publishing from a manual run (`workflow_dispatch`) on the
+  default branch, which keeps the rule as it is. Otherwise add a tag policy for the release tags (`v*`): any
+  writer who can push a tag can then reach production's secrets, so the audit still reports it, and the repo
+  records it as a known exception. *(Source: a public npm package's publish workflow ran on releases; limiting
+  its production environment to the default branch would have refused every publish, 2026-12-24.)*
 
 **Run it when a repo is created, or the first time you touch it, before its first PR merges.** Until the
 settings are applied, PRs can land as merge commits that can only be removed by rewriting the default branch.
