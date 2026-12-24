@@ -378,6 +378,12 @@ type: fix: auth: prevent token expiry race condition
 - If it carries work you don't have, don't force over it: rebuild on the remote tip
   (`git reset --hard origin/<branch>` on a scratch branch, `git cherry-pick <your commit>`), then push
 - Don't fetch immediately before a lease push without inspecting: refetching refreshes the lease and defeats it
+- **Rejected as `(stale info)` with nobody else pushing?** The clone has no remote-tracking ref for the branch (a
+  `--single-branch` or shallow clone, a branch fetched by name into `FETCH_HEAD`), so the lease has nothing to
+  compare. Name the commit you expect the remote to be on, the one your work was built on:
+  `git push --force-with-lease=<branch>:<that sha> origin <branch>`. If you look it up with
+  `git ls-remote origin refs/heads/<branch>`, check it's that commit first, for the reason above. *(Source: a
+  single-branch clone's lease push was rejected as stale info; the explicit lease pushed, 2026-12-24.)*
 
 **Diverged history:**
 - Use `git push --force-with-lease` (safer than `--force`)
