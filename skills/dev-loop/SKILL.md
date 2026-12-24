@@ -93,8 +93,10 @@ where the two differ, the app wins.
 
    **Hooks make it happen every time,** since an instruction alone was skipped (no listeners were running on the
    remote dev VM with PRs open, 2026-12-13). `scripts/pr-listen-hook.sh`: after `gh pr create` it says to start the
-   listener; when the session tries to stop with an open PR on one of its branches and no listener, it blocks the
-   stop and gives the commands. Each repo wires it in its committed `.claude/settings.json`:
+   listener; after a `sleep` followed by a look at a PR or its checks, it says to listen instead; when the session
+   tries to stop with an open PR on one of its branches and no listener, it blocks the stop and gives the commands.
+   *(Source: a session ran "sleep 110, then read the branch's check runs" in a loop; the user: "if we listen to
+   the PR's events there's no need", 2026-12-24.)* Each repo wires it in its committed `.claude/settings.json`:
 
    ```json
    {
@@ -129,7 +131,8 @@ where the two differ, the app wins.
 
 - **Several independent parts** (many repos, files or lookups)? Run them at the same time: `parallelize`.
 - **Where do my PRs stand** (checks, behind, conflicts, what's next)? `check-prs`.
-- **Waiting for a PR** to be merged, closed or reviewed: `pr-listen.mts <pr-url>` (step 7), not a polling loop.
+- **Waiting for a PR** to be merged, closed or reviewed, or for its checks: `pr-listen.mts <pr-url>` (step 7), not
+  a polling loop and not `sleep` then a look.
   Before amending, check it's still open.
 - **Learned something worth keeping** (a mistake and its fix, a correction)? `capture-learnings`.
 - **Secrets** live in Doppler: never print, log, commit or store a value; check presence by name.
