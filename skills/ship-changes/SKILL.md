@@ -247,6 +247,9 @@ added both; the user had them made the rule for every repo, 2026-12-23.)*
     Mermaid block: Mermaid reads `;` as the end of a statement, so the diagram doesn't render. Write `,` instead, or
     `#59;` for a real semicolon. *(Source: a private app's PR diagram broke on `403; unknown token: 401`, after an
     earlier diagram broke on a `;` too, 2026-12-24.)*
+  - **Links in the body are full URLs** (`https://github.com/<owner>/<repo>/blob/<branch>/<path>`). GitHub resolves
+    a relative link against the PR page, not the repo, so it 404s; doc-check fails on it too, as a missing file.
+    *(Source: doc-check failed on a PR body's relative link to a repo file, 2026-12-24.)*
 
 **Evidence:** does the diff change what users see? Then the body needs inline screenshots in an `## Evidence`
 section (`gather-evidence`, or the repo's own evidence skill or PR template) before the PR counts as shipped.
