@@ -1,6 +1,6 @@
 ---
 name: gather-evidence
-description: "Capture screenshots of a running web app with Playwright and attach them to the PR description with gh pr edit --attach, so they render inline and stay private to the repo (Cloudinary as the fallback). Use when asked to screenshot, capture, gather evidence, or add screenshots to a PR."
+description: "Capture screenshots of a running web app with Playwright, or a short before-and-after video when the change is motion, and attach them to the PR description with gh pr edit --attach, so they render inline and stay private to the repo (Cloudinary as the fallback). Use when asked to screenshot, capture, record a video, gather evidence, or add screenshots or a video to a PR."
 compatibility: "Requires a Chromium/Playwright install and gh 2.99 or newer (for --attach). The Cloudinary fallback needs curl, python3, openssl and a Cloudinary account."
 ---
 
@@ -170,6 +170,57 @@ The path and the change are illustrative; break whatever makes your state appear
 and why, so a reviewer knows the state was forced. A state the tests reach but the fixtures don't is no reason to
 skip the screenshots. *(Source: a private app's PR, where an error screen first shipped with "unit tests show it"
 instead of screenshots, 2026-12-14.)*
+
+## A video, when the change is motion
+
+A screenshot can't show flicker, a jump, an animation or a layout that won't settle. Record a short video instead,
+with the old and new behaviour side by side, and back it with a number. *(Source: a private app's PR that fixed a
+top bar flickering on scroll: one video of the same page before and after, with "the bar changed size 294 times
+before the fix, and never after"; the user chose it as the reference for taking a video, 2026-12-25.)*
+
+1. **Run both versions.** Before is the PR's base, after is its head: two previews, or two local builds on two
+   ports (`git archive <base> | tar x -C <dir>` gives the old tree without touching the checkout).
+2. **Find the case worth filming.** Run the measurement without recording over a range of inputs (page lengths,
+   widths), and film the one where before misbehaves most and after doesn't. The first input tried often shows
+   nothing.
+3. **Record one page that holds both,** so they can't drift apart: two phone-sized frames labelled "Before" and
+   "After", the same action started in both at once, after a still second. Playwright writes the video when the
+   context closes.
+
+   ```bash
+   node "$SKILL_DIR/scripts/record-before-after.mts" http://localhost:4173 http://localhost:4174 flicker.webm
+   # flicker.webm {"before":294,"after":0}
+   ```
+
+   It scrolls both to the bottom and counts changes of the `<body>` class for five seconds. For another action or
+   measure, copy the script and change the function it evaluates. Keep it short: under ten seconds, well under
+   1 MB.
+4. **Look before uploading.** A recording can be blank or miss the moment. Six frames in one image:
+
+   ```bash
+   node "$SKILL_DIR/scripts/video-frames.mts" flicker.webm sheet.png   # then open sheet.png
+   ```
+
+   Run it on its own, not chained after a `git push` or another network command: when that hangs, the check
+   never runs.
+5. **Attach it like a screenshot,** on a line of its own in the body, then check GitHub made a player:
+
+   ```bash
+   # body.md: ![The top bar before and after the fix](./flicker.webm)
+   gh pr edit <n> --body-file body.md --attach ./flicker.webm
+   gh api repos/<owner>/<repo>/pulls/<n> -H "Accept: application/vnd.github.html+json" --jq .body_html | grep -o '<video[^>]*>'
+   ```
+
+   `gh` replaces the line with the attachment's link, and GitHub shows a player for it.
+6. **In the Evidence section:** a **Video:** paragraph saying what the two frames are, what happens when, and the
+   number; and the recording as one of the steps taken.
+
+- **Pages over `http`, not `file://`:** a `file://` page doesn't load inside the frame, and the recording waits
+  for ever. Serve the folder (`python3 -m http.server`).
+- **Both scripts need the repo's Playwright** (they `import "playwright"`), so run them from the installed skill
+  inside the repo.
+- **Not checked:** whether a `.webm` plays in Safari or GitHub's phone app. Playwright's own ffmpeg writes only
+  `.webm`; converting to `.mp4` needs a full ffmpeg.
 
 ## Screenshots of real accounts
 
