@@ -3,7 +3,8 @@
 # remembered. Wire it in a repo's .claude/settings.json (see this skill's SKILL.md):
 #
 #   pr-listen-hook.sh opened   PostToolUse on Bash: right after `gh pr create`, says to start the listener now
-#                              and after a `sleep` followed by a look at a PR or its checks, says to listen instead
+#                              and after a `sleep` followed by a look at a PR or its checks, says to listen instead;
+#                              after a look at a PR's checks while its repo has a listener running, says to wait for it
 #   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
 #                              repo (any worktree), has no `gh event listen` running for it
 #
@@ -28,6 +29,14 @@ opened)
   if grep -qE '(^|[^[:alnum:]_-])sleep[[:space:]]+[0-9]' <<<"$cmd" \
     && grep -qE 'check-runs|check-suites|gh pr (checks|view|status|list)|pulls/|commits/[^[:space:]]+/status' <<<"$cmd"; then
     say PostToolUse "That slept, then looked at a PR or its checks: polling. The listener delivers the same thing as an event (checks done, merged or closed, a conflict, a review) with no waiting: $(listen_cmd "<pr-url>") in the background (Bash with run_in_background), then read the PR when it exits. If one is already running for this PR, wait for it. Don't sleep and look again."
+    exit 0
+  fi
+  # a look at a PR's checks while a listener for that repo's PR is running: the listener will say when they finish
+  if grep -qE 'check-runs|check-suites|gh pr checks|commits/[^[:space:]]+/status' <<<"$cmd"; then
+    repo=$(grep -oE 'repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' <<<"$cmd" | head -n 1 | cut -d/ -f2-)
+    if pgrep -f "event listen --resource https://github.com/${repo:-[^ ]+/[^ ]+}/pull/" >/dev/null 2>&1; then
+      say PostToolUse "That looked at a PR's checks while a listener is running${repo:+ for a PR in $repo}. The listener exits when the checks finish, so there's nothing to look for in between: carry on with other work, or end the turn, and read the PR when it exits. One read right after starting a listener, or right after it exits, is the only look needed."
+    fi
     exit 0
   fi
   [[ "$cmd" == *"gh pr create"* ]] || exit 0
