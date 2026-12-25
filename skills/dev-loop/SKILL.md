@@ -96,7 +96,11 @@ where the two differ, the app wins.
    listener; after a `sleep` followed by a look at a PR or its checks, it says to listen instead; when the session
    tries to stop with an open PR on one of its branches and no listener, it blocks the stop and gives the commands.
    *(Source: a session ran "sleep 110, then read the branch's check runs" in a loop; the user: "if we listen to
-   the PR's events there's no need", 2026-12-24.)* Each repo wires it in its committed `.claude/settings.json`:
+   the PR's events there's no need", 2026-12-24.)* It says the same after a look at a PR's checks, with no
+   sleep, while a listener for that repo is running: the read right after starting a listener or right after it
+   exits is the only one needed. *(Source: a session with a listener running ran its local check, then read the
+   commit's check runs in the same command; the user: "I thought we already settled with only subscribing to
+   GitHub events", 2026-12-25.)* Each repo wires it in its committed `.claude/settings.json`:
 
    ```json
    {
