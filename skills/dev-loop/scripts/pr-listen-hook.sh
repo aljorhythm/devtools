@@ -31,6 +31,11 @@ opened)
     say PostToolUse "That slept, then looked at a PR or its checks: polling. The listener delivers the same thing as an event (checks done, merged or closed, a conflict, a review) with no waiting: $(listen_cmd "<pr-url>") in the background (Bash with run_in_background), then read the PR when it exits. If one is already running for this PR, wait for it. Don't sleep and look again."
     exit 0
   fi
+  # watching a PR's checks: holds the session on one PR, polling, for what the listener delivers as an event
+  if grep -qE 'gh pr checks[^|;&]*--watch' <<<"$cmd"; then
+    say PostToolUse "That watched a PR's checks: it holds the session on one PR and polls. The listener delivers \"checks done\" as an event while you carry on: $(listen_cmd "<pr-url>") in the background (Bash with run_in_background), then read the PR when it exits. If one is already running for this PR, wait for it."
+    exit 0
+  fi
   # sleep, then look at workflow runs: polling for a run (a deploy on the default branch) that gh can watch
   if grep -qE '(^|[^[:alnum:]_-])sleep[[:space:]]+[0-9]' <<<"$cmd" \
     && grep -qE 'gh run (list|view)|actions/runs' <<<"$cmd"; then

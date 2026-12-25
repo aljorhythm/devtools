@@ -4,24 +4,27 @@
 #
 #   update-pr.sh                 amend with all working-tree changes, keep the commit message
 #   update-pr.sh -m "<message>"  …and replace the commit message
-#   update-pr.sh --no-wait       don't wait for CI
+#   update-pr.sh --wait          …and block until this commit's CI run finishes (only where nothing listens to the PR)
+#
+# It doesn't wait for CI by default: the PR's listener (dev-loop's pr-listen.mts) says when the checks finish.
 #
 # Exit codes (stop and read the message; nothing is pushed unless noted):
-#   0  pushed, PR head is this commit, CI passed (or --no-wait)
+#   0  pushed, PR head is this commit (with --wait: and CI passed)
 #   2  not in a state to update: default branch, no PR, PR not open, or not exactly one commit
 #   3  rebase conflict: resolve, `git rebase --continue`, then run again (or `git rebase --abort`)
 #   4  the PR was merged meanwhile: your change is on its own now; move it to a fresh branch from the target
 #   5  pushed, but the PR head isn't this commit after waiting
-#   6  pushed, but CI failed or never started for this commit
+#   6  with --wait: pushed, but CI failed or never started for this commit
 set -euo pipefail
 
 MESSAGE=""
-WAIT=1
+WAIT=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -m) MESSAGE="$2"; shift 2 ;;
-    --no-wait) WAIT=0; shift ;;
-    *) echo "usage: update-pr.sh [-m <message>] [--no-wait]" >&2; exit 2 ;;
+    --wait) WAIT=1; shift ;;
+    --no-wait) WAIT=0; shift ;; # the default now; still accepted
+    *) echo "usage: update-pr.sh [-m <message>] [--wait]" >&2; exit 2 ;;
   esac
 done
 
@@ -74,7 +77,7 @@ if [[ "$(gh pr view "$PR" --json headRefOid -q .headRefOid)" != "$SHA" ]]; then
 fi
 say "PR #$PR head is ${SHA:0:7}"
 
-[[ $WAIT == 1 ]] || { say "not waiting for CI (--no-wait)"; exit 0; }
+[[ $WAIT == 1 ]] || { say "pushed ${SHA:0:7}; not waiting for CI: the PR's listener says when its checks finish (--wait blocks here instead)"; exit 0; }
 WORKFLOWS=$(gh api "repos/{owner}/{repo}/actions/workflows" --jq '.total_count')
 [[ "$WORKFLOWS" != 0 ]] || { say "no CI workflows in this repo: nothing to wait for"; exit 0; }
 

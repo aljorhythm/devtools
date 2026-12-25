@@ -53,6 +53,13 @@ test("sleep, then a look at workflow runs: says to watch the run instead", () =>
   assert.equal(afterBash("gh run list --branch main --limit 3"), "");
 });
 
+test("watching a PR's checks: says to listen instead", () => {
+  const out = JSON.parse(afterBash("cd /work/app && gh pr checks 318 --watch --interval 20 2>&1 | tail -5; curl -s https://app.example/health"));
+  assert.match(out.hookSpecificOutput.additionalContext, /watched a PR's checks/);
+  assert.match(out.hookSpecificOutput.additionalContext, /pr-listen\.mts/);
+  assert.equal(afterBash("gh run watch 123 --exit-status"), ""); // a run with no PR has no events to listen to
+});
+
 const look = "cd /work/app && app-check > check.log 2>&1; gh api repos/o/r/commits/abc1234/check-runs --jq '.check_runs[].conclusion'";
 
 test("a look at a PR's checks while its repo has a listener: says to wait for it", () => {
