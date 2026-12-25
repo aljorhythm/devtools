@@ -28,8 +28,14 @@ where the two differ, the app wins.
    app's worktree sessions, 2026-12-14.)*
    A SessionStart hook does most of it: `scripts/session-start-hook.sh` fast-forwards a session that has no commits
    of its own and nothing uncommitted (the default branch, or a new session's worktree branch) to `origin`'s default
-   branch, and says what changed that needs a step: the skills install, the app's install, agent docs to re-read.
-   On a branch whose PR merged or closed, it says to switch. Otherwise it passes silently. *(Source: the hook only
+   branch, and says what changed that needs a step: the app's install, agent docs to re-read.
+   On a branch whose PR merged or closed, it says to switch. **It installs the skills itself:** when the installed
+   ones aren't those `skills-lock.json` pins, in this checkout and in the main checkout of a linked worktree, it
+   runs the install and remembers the lock it installed (its SHA-256, in the git dir), so a current checkout costs
+   one hash. It also names a pinned skill that has a different copy in the user's own skills folder, since
+   `/<name>` can load that old one. Otherwise it passes silently. *(Source: asked "are installed skills in sync",
+   two sessions each found stale copies in a worktree, a checkout nobody had pulled and the user's own folder, and
+   waited to be told to refresh them; the user: "can we make it auto", 2026-12-25.)* *(Source: the hook only
    covered the default branch and merged PRs, so a new Remote Control session's worktree branch, taken from the
    served checkout, was never synced; devtools #54, 2026-12-20.)* Each
    repo wires it in its committed `.claude/settings.json`. A new session's worktree has no `.claude/skills/` (it's

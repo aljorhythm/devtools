@@ -63,6 +63,14 @@ After `git fetch`:
    the lockfile's package manager) if dependencies changed; `npx skills install --frozen-lockfile` if the
    skills lock changed; submodules if there are any. Then it restores tracked files installs rewrite
    (`skills-lock.json`, `pnpm-workspace.yaml`), so the checkout stays clean.
+5. **Keeps the installed skills the pinned ones, even when nothing landed.** `.claude/skills/` is git-ignored, so
+   a new worktree, or a pull made without this script, leaves old copies. The script remembers the lock it last
+   installed (its SHA-256, in the git dir, the same file dev-loop's session-start hook uses) and installs again
+   when the lock isn't that one. It also reports **Old copies outside the repo:** a pinned skill with a different
+   copy in the user's own skills folder, which `/<name>` can load instead. Those are the user's to remove; the
+   line gives the command. *(Source: two sessions, asked whether their installed skills were in sync, found stale
+   copies and waited for a go-ahead; the user: "can we make it auto" and "should we add something in sync-trunk",
+   2026-12-25.)*
 
 The heading says what happened: **synced**, **already current**, **not moved** (why), **skipped**
 (uncommitted changes), or **failed** (why). The exit code is 1 if it failed.

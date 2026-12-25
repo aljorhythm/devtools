@@ -6,6 +6,11 @@
 #   origin: fast-forwards it to origin's default branch, since nothing can be lost, and says what to do about what
 #   changed (skills, dependencies, agent docs).
 # - On a branch whose PR has merged or closed: says to switch to the default branch and pull.
+# - Installed skills that aren't the ones skills-lock.json pins: installs them, in this checkout and in the main
+#   checkout when this is a linked worktree (whose hooks fall back to the main checkout's skills). .claude/skills/ is
+#   git-ignored, so a pull, a new worktree or a checkout nobody has pulled in leaves old copies behind. What was
+#   installed last is remembered in the git dir (skills-lock.installed: the lock's SHA-256), so a current checkout
+#   costs one hash.
 # Says nothing when all is current. Never stashes, resets or discards.
 # Reads the hook's JSON on stdin; prints the hook's JSON answer; never blocks the session.
 set -uo pipefail
@@ -15,11 +20,49 @@ command -v jq >/dev/null || exit 0
 dir=$(jq -r '.cwd // empty' <<<"$input"); dir=${dir:-$PWD}
 git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
-git -C "$dir" fetch -q origin 2>/dev/null || exit 0
+# skills_current <checkout>: installs what its skills-lock.json pins unless that lock was the last one installed.
+# Prints a sentence when it installed or couldn't.
+skills_current() {
+  local root=$1 lock="$1/skills-lock.json" stamp want
+  [ -f "$lock" ] && command -v npx >/dev/null || return 0
+  stamp="$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null)/skills-lock.installed"
+  want=$(sha256sum "$lock" | cut -d' ' -f1)
+  [ "$(cat "$stamp" 2>/dev/null)" = "$want" ] && return 0
+  if (cd "$root" && timeout 12 npx skills install --frozen-lockfile --force >/dev/null 2>&1); then
+    echo "$want" > "$stamp"
+    echo " Installed the skills $root/skills-lock.json pins: the installed copies weren't those."
+  else
+    echo " Couldn't install the skills $root/skills-lock.json pins: run the repo's skills install (its <app>-install or npx skills install --frozen-lockfile --force)."
+  fi
+}
+# Every checkout whose skills this session uses: its own, and the main checkout's when this is a linked worktree.
+all_skills_current() {
+  local top main
+  top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || return 0
+  skills_current "$top"
+  # Pinned skills with a different copy in the user's own folder: /<name> can load that old one.
+  local user="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" old="" name
+  if [ -f "$top/skills-lock.json" ] && [ -d "$user" ]; then
+    while IFS= read -r name; do
+      [ -f "$user/$name/SKILL.md" ] && [ -f "$top/.claude/skills/$name/SKILL.md" ] \
+        && ! cmp -s "$user/$name/SKILL.md" "$top/.claude/skills/$name/SKILL.md" && old+=" $name"
+    done < <(jq -r '.skills // {} | keys[]' "$top/skills-lock.json" 2>/dev/null)
+    [ -z "$old" ] || echo " Old copies in the user's own skills folder ($user) differ from this repo's:$old. /<name> can load the old one: follow this repo's copy, and tell the user they can remove them (npx skills remove$old -g -y)."
+  fi
+  main=$(dirname "$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
+  [ "$main" = "$top" ] || [ ! -d "$main/.git" ] || skills_current "$main"
+}
+answer() { # answer <note>: the hook's JSON, or nothing for an empty note
+  [ -n "$1" ] || exit 0
+  jq -nc --arg t "$1 (dev-loop step 0)" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $t}}'
+  exit 0
+}
+
+git -C "$dir" fetch -q origin 2>/dev/null || answer "$(all_skills_current | sed 's/^ //')"
 default=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
 default=${default:-main}
 branch=$(git -C "$dir" branch --show-current)
-[ -n "$branch" ] || exit 0
+[ -n "$branch" ] || answer "$(all_skills_current | sed 's/^ //')"
 
 sync="run the sync-trunk skill (or: git switch $default && git pull --ff-only, then the repo's skills install: its <app>-install or npx skills install --frozen-lockfile)"
 note=""
@@ -31,7 +74,6 @@ if [ "$behind" -gt 0 ] && git -C "$dir" merge-base --is-ancestor HEAD "origin/$d
   if err=$(git -C "$dir" merge -q --ff-only "origin/$default" 2>&1); then
     changed=$(git -C "$dir" diff --name-only "$head" HEAD)
     todo=""
-    grep -qx 'skills-lock.json' <<<"$changed" && todo+=" Skills changed: run the repo's skills install (its <app>-install or npx skills install --frozen-lockfile)."
     grep -qE '(^|/)(package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|mise\.toml|\.nvmrc)$' <<<"$changed" \
       && todo+=" Dependencies changed: run the repo's <app>-install."
     docs=$(grep -E '(^|/)(CLAUDE\.md|AGENTS\.md|development\.md)$|^\.claude/settings\.json$' <<<"$changed" | paste -sd, - | sed 's/,/, /g')
@@ -48,5 +90,6 @@ elif command -v gh >/dev/null; then
     MERGED*|CLOSED*) note="This checkout is on $branch, whose PR ${pr#* } is $(tr '[:upper:]' '[:lower:]' <<<"${pr%% *}"). Before new work: $sync." ;;
   esac
 fi
-[ -n "$note" ] || exit 0
-jq -nc --arg t "$note (dev-loop step 0)" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $t}}'
+skills=$(all_skills_current)
+[ -n "$note" ] || skills=${skills# }
+answer "$note$skills"
