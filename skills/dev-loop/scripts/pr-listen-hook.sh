@@ -31,6 +31,12 @@ opened)
     say PostToolUse "That slept, then looked at a PR or its checks: polling. The listener delivers the same thing as an event (checks done, merged or closed, a conflict, a review) with no waiting: $(listen_cmd "<pr-url>") in the background (Bash with run_in_background), then read the PR when it exits. If one is already running for this PR, wait for it. Don't sleep and look again."
     exit 0
   fi
+  # sleep, then look at workflow runs: polling for a run (a deploy on the default branch) that gh can watch
+  if grep -qE '(^|[^[:alnum:]_-])sleep[[:space:]]+[0-9]' <<<"$cmd" \
+    && grep -qE 'gh run (list|view)|actions/runs' <<<"$cmd"; then
+    say PostToolUse "That slept, then looked at workflow runs: polling. Watch the run instead, with no sleep: find its id once (gh run list --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId'), then gh run watch <id> --exit-status in the background (Bash with run_in_background); it exits when the run finishes, and fails if the run failed. Check what the run deployed after that, once."
+    exit 0
+  fi
   # a look at a PR's checks while a listener for that repo's PR is running: the listener will say when they finish
   if grep -qE 'check-runs|check-suites|gh pr checks|commits/[^[:space:]]+/status' <<<"$cmd"; then
     repo=$(grep -oE 'repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' <<<"$cmd" | head -n 1 | cut -d/ -f2-)

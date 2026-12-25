@@ -41,6 +41,18 @@ test("a sleep with no PR, or a PR look with no sleep, passes silently", () => {
     assert.equal(afterBash(command), "");
 });
 
+test("sleep, then a look at workflow runs: says to watch the run instead", () => {
+  for (const command of [
+    "git branch -D feat/x; sleep 240; gh run list --branch main --limit 3 --json status,conclusion; curl -s https://app.example/health",
+    "sleep 60 && gh api repos/o/r/actions/runs?branch=main --jq '.workflow_runs[0].status'",
+  ]) {
+    const out = JSON.parse(afterBash(command));
+    assert.match(out.hookSpecificOutput.additionalContext, /polling/);
+    assert.match(out.hookSpecificOutput.additionalContext, /gh run watch <id> --exit-status/);
+  }
+  assert.equal(afterBash("gh run list --branch main --limit 3"), "");
+});
+
 const look = "cd /work/app && app-check > check.log 2>&1; gh api repos/o/r/commits/abc1234/check-runs --jq '.check_runs[].conclusion'";
 
 test("a look at a PR's checks while its repo has a listener: says to wait for it", () => {
