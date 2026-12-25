@@ -1,6 +1,6 @@
 ---
 name: check-prs
-description: "Report, in one fixed format, whether each open PR is ready to merge or needs a rebase, conflict resolution, a check fixed, or another PR merged first — grouped by repo, with checks, commits behind the base branch, conflicts now and after other open PRs merge, and the next step. Read-only. By default it covers the session's own PRs. Use when asked to check PR status, which PRs are ready, what's blocking my PRs, or whether PRs need rebasing."
+description: "Report, in one fixed table, whether each open PR is ready to merge or needs a rebase, conflict resolution, a check fixed, or another PR merged first — a row per PR, with CI, commits behind the base branch, conflicts now and after other open PRs merge, and the next step. Read-only. By default it covers the session's own PRs. Use when asked to check PR status, which PRs are ready, what's blocking my PRs, or whether PRs need rebasing."
 compatibility: "Requires gh (authenticated) and jq."
 ---
 
@@ -40,32 +40,38 @@ need the user (conflicts, failing checks).
 
 ## The format
 
-Grouped by repo, sorted by PR number, one block per PR:
+One table, a row per PR, sorted by repo then PR number. *(Source: the user asked for a table with these
+columns, the same in every session's report, 2026-12-25.)*
 
 ```markdown
-## owner/repo
-- [#24](https://github.com/owner/repo/pull/24) docs: some change
-  - **Checks:** pass | pending (names) | fail (names) | none
-  - **Rebase:** no | not needed, N behind main | yes, N behind main (the repo requires up to date)
-  - **Conflicts:** none with main | yes, with main (likely: files); may conflict once #N merges (both edit files); #N also edits files (merge this first)
-  - **Next:** ready to merge | rebase: gh pr update-branch 24 --rebase --repo owner/repo | resolve conflicts (hand rebase onto main) | fix check: name | wait for checks | wait on #N, then rebase | ...
+| PR | Description | Rebased | Conflicts | CI | Next |
+| --- | --- | --- | --- | --- | --- |
+| [repo #24](https://github.com/owner/repo/pull/24) | docs: some change | yes | none | passed | merge |
 ```
 
-- **Checks.** A failing check that also fails on the tip of the base branch is marked
-  `also failing on main: pipeline?`: the failure is probably the pipeline's (a runner image, a secret, a
+- **Rebased:** `yes` | `N behind, fine` | `no: N behind, required` (the repo requires up to date)
+- **Conflicts:** `none` | `yes: files` | `after #N merges (files)` | `#N after this (files)`
+- **CI:** `passed` | `running` | `failed: names` | `none`
+- **Next:** `merge` | `mark ready` | `rebase` | `resolve conflicts` | `fix the check` | `wait for CI` |
+  `wait on #N, then rebase` | ...
+
+What each column means:
+
+- **CI.** A failing check that also fails on the tip of the base branch is marked
+  `also on main: pipeline?`: the failure is probably the pipeline's (a runner image, a secret, a
   flaky deploy), not the PR's. Look at the logs before saying which (`gh run view --log-failed`).
   A check that failed in seconds with **no steps and no log** never started: `gh run view <run id>` says why
   under ANNOTATIONS. "Recent account payments have failed or your spending limit needs to be increased" blocks
   every workflow on the account until its owner fixes billing: say so, rather than re-run or call it the PR's.
   *(Source: a private app's checks and production deploy didn't start for an hour; the log fetch said
   `BlobNotFound`, the annotation said why, 2026-12-23.)*
-- **Rebase.** Commits on the base branch since the PR's merge base (`gh api repos/R/compare/<head>...<base>`).
+- **Rebased.** Commits on the base branch since the PR's merge base (`gh api repos/R/compare/<head>...<base>`).
   Being behind only blocks a merge in a repo that requires branches to be up to date (GitHub then says
-  `BEHIND`); otherwise it's reported as "not needed", for information. A clean rebase is
+  `BEHIND`); otherwise it's reported as "fine", for information. A clean rebase is
   `gh pr update-branch <n> --rebase --repo R`.
-- **Conflicts.** "With main" is GitHub's own verdict (`mergeable` CONFLICTING / `mergeStateStatus` DIRTY);
-  the "likely" files are the ones both the PR and the base changed since the merge base. Conflicts need a
-  hand rebase that understands both sides. "May conflict once #N merges" means two open PRs edit the same
+- **Conflicts.** `yes` is GitHub's own verdict (`mergeable` CONFLICTING / `mergeStateStatus` DIRTY);
+  the files named are the ones both the PR and the base changed since the merge base. Conflicts need a
+  hand rebase that understands both sides. "After #N merges" means two open PRs edit the same
   file; the one closer to ready (ready, waiting, behind, failing, conflicting, draft; then lower number)
   should merge first and the other rebases after.
 - **Next.** Every step that applies, most urgent first, joined by `;`. "Blocked by a branch rule" means

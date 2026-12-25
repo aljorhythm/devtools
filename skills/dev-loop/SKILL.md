@@ -132,6 +132,34 @@ where the two differ, the app wins.
      app's stacked PR, rebased after the PR beneath merged; main gained another merge before the push,
      2026-12-23. Both commands tried in a throwaway repo.)*
 
+## Ending a turn
+
+End every turn the same way: one table, then at most two lines. The details are in the PR; the user reads this
+on a phone, between other sessions. The table is `check-prs`'s, so every session's report looks the same: run it
+on the turn's PRs and show its output. *(Source: the user, 2026-12-25: "every session has too much prose like
+this at the end of a turn ... can we make it concise and standardise ... maybe a table is good", with the
+columns "PR", "description", "rebased", "conflict", "CI passed".)*
+
+```markdown
+| PR | Description | Rebased | Conflicts | CI | Next |
+| --- | --- | --- | --- | --- | --- |
+| [app #12](https://github.com/owner/app/pull/12) | fix: pause the server through pm2 | yes | none | passed | merge |
+| [app #13](https://github.com/owner/app/pull/13) | fix: the deploy's secrets [draft] | yes | none | running | mark ready |
+| [app #9](https://github.com/owner/app/pull/9) | docs: the work item | - | - | - | merged |
+
+**Needs you:** merge #12.
+**Question:** delete the three old branches? I'd delete them.
+```
+
+- **One row per PR that changed this turn or still needs someone.** A PR that merged or closed this turn gets a
+  row with `-` in the middle columns and `merged` or `closed` under Next. Leave out a PR that merged in an
+  earlier turn, and anything said before.
+- **Needs you:** every action that's the user's, in one line; leave the line out when there's none.
+- **Question:** at most one, in one line, with your recommendation. Leave it out when there's none.
+- **No PRs this turn?** One or two sentences with the answer, and nothing else.
+- **Nothing more:** no recap, no reasons the PR body already gives, no list of what you'll do next beyond the
+  Next column. A failure that needs the user gets one sentence under the table with its cause.
+
 ## Along the way
 
 - **Several independent parts** (many repos, files or lookups)? Run them at the same time: `parallelize`.

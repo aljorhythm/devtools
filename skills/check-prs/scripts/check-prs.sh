@@ -4,7 +4,7 @@
 # Usage: check-prs.sh <pr> ...            # these PRs: a PR URL or owner/repo#number (an agent: its session's PRs)
 #        check-prs.sh <owner/repo> ...    # every open PR in the named repos (may be mixed with PRs)
 #        check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
-# Output: Markdown, grouped by repo, sorted by PR number; the same state gives the same output.
+# Output: one Markdown table, a row per PR, sorted by repo then PR number; the same state gives the same output.
 # Requires: gh (authenticated), jq.
 set -euo pipefail
 
@@ -99,54 +99,53 @@ jq -rs '
     elif (pending | length) > 0 or .mergeStateStatus == "BLOCKED" then 1 else 0 end;
   def list: if length > 8 then (.[:8] | join(", ")) + ", +\(length - 8) more" else join(", ") end;
 
-  group_by(.repo)[]
-  | . as $prs
-  | "## \(.[0].repo)",
-    ( sort_by(.number)[]
-      | . as $pr
-      | ($pr | failing) as $fail
-      | ($pr | pending) as $pend
-      | ([ $prs[] | select(.number != $pr.number and .baseRefName == $pr.baseRefName)
-           | { n: .number, r: rank, files: ((files) - ((files) - ($pr | files))) }
-           | select(.files | length > 0) ]
-         | sort_by(.n)) as $overlaps
-      | ([ $overlaps[] | select([.r, .n] < [($pr | rank), $pr.number]) ]) as $first
-      | ([ $overlaps[] | select([.r, .n] > [($pr | rank), $pr.number]) ]) as $after
-      | ($pr | conflicting) as $dirty
-      | ((($pr | files) - (($pr | files) - $pr.baseFiles))) as $baseConflict
-      | "- [#\($pr.number)](\($pr.url)) \($pr.title)\(if $pr.isDraft then " [draft]" else "" end)",
-        "  - **Checks:** " + (
-          if ($pr.statusCheckRollup | length) == 0 then "none"
-          elif ($fail | length) > 0 then
-            "fail (" + ([ $fail[] | . + (if IN($pr.baseFailing[]) then ", also failing on \($pr.baseRefName): pipeline?" else "" end) ] | join("; ")) + ")"
-          elif ($pend | length) > 0 then "pending (\($pend | list))"
-          else "pass" end ),
-        "  - **Rebase:** " + (
-          if $pr.behind == null then "unknown (could not compare with \($pr.baseRefName))"
-          elif $pr.mergeStateStatus == "BEHIND" then "yes, \($pr.behind) behind \($pr.baseRefName) (the repo requires up to date)"
-          elif $pr.behind > 0 then "not needed, \($pr.behind) behind \($pr.baseRefName)"
-          else "no" end ),
-        "  - **Conflicts:** " + (
-          [ (if $dirty then "yes, with \($pr.baseRefName)"
-               + (if ($baseConflict | length) > 0 then " (likely: \($baseConflict | list))" else "" end)
-             else "none with \($pr.baseRefName)" end),
-            ($first[] | "may conflict once #\(.n) merges (both edit \(.files | list))"),
-            ($after[] | "#\(.n) also edits \(.files | list) (merge this first)") ]
-          | join("; ") ),
-        "  - **Next:** " + (
-          [ (if $pr.isDraft then "finish the draft, mark ready" else empty end),
-            (if $dirty then "resolve conflicts (hand rebase onto \($pr.baseRefName))"
-             elif ($first | length) > 0 then "wait on " + ([$first[] | "#\(.n)"] | join(", ")) + ", then rebase"
-             elif $pr.mergeStateStatus == "BEHIND" then "rebase: gh pr update-branch \($pr.number) --rebase --repo \($pr.repo)"
+  def cell: gsub("\\|"; "\\|") | gsub("[\r\n]+"; " ");
+
+  "| PR | Description | Rebased | Conflicts | CI | Next |",
+  "| --- | --- | --- | --- | --- | --- |",
+  ( group_by(.repo)[]
+    | . as $prs
+    | sort_by(.number)[]
+    | . as $pr
+    | ($pr | failing) as $fail
+    | ($pr | pending) as $pend
+    | ([ $prs[] | select(.number != $pr.number and .baseRefName == $pr.baseRefName)
+         | { n: .number, r: rank, files: ((files) - ((files) - ($pr | files))) }
+         | select(.files | length > 0) ]
+       | sort_by(.n)) as $overlaps
+    | ([ $overlaps[] | select([.r, .n] < [($pr | rank), $pr.number]) ]) as $first
+    | ([ $overlaps[] | select([.r, .n] > [($pr | rank), $pr.number]) ]) as $after
+    | ($pr | conflicting) as $dirty
+    | ((($pr | files) - (($pr | files) - $pr.baseFiles))) as $baseConflict
+    | [ "[\($pr.repo | split("/")[1]) #\($pr.number)](\($pr.url))",
+        ($pr.title + (if $pr.isDraft then " [draft]" else "" end)),
+        ( if $pr.behind == null then "unknown"
+          elif $pr.mergeStateStatus == "BEHIND" then "no: \($pr.behind) behind, required"
+          elif $pr.behind > 0 then "\($pr.behind) behind, fine"
+          else "yes" end ),
+        ( [ (if $dirty then "yes"
+               + (if ($baseConflict | length) > 0 then ": \($baseConflict | list)" else "" end)
              else empty end),
-            (if ($fail | length) > 0 then "fix check: \($fail | join(", "))" else empty end),
-            (if ($fail | length) == 0 and ($pend | length) > 0 then "wait for checks" else empty end),
+            ($first[] | "after #\(.n) merges (\(.files | list))"),
+            ($after[] | "#\(.n) after this (\(.files | list))") ]
+          | if length == 0 then "none" else join("; ") end ),
+        ( if ($pr.statusCheckRollup | length) == 0 then "none"
+          elif ($fail | length) > 0 then
+            "failed: " + ([ $fail[] | . + (if IN($pr.baseFailing[]) then " (also on \($pr.baseRefName): pipeline?)" else "" end) ] | join(", "))
+          elif ($pend | length) > 0 then "running"
+          else "passed" end ),
+        ( [ (if $pr.isDraft then "mark ready" else empty end),
+            (if $dirty then "resolve conflicts"
+             elif ($first | length) > 0 then "wait on " + ([$first[] | "#\(.n)"] | join(", ")) + ", then rebase"
+             elif $pr.mergeStateStatus == "BEHIND" then "rebase"
+             else empty end),
+            (if ($fail | length) > 0 then "fix the check" else empty end),
+            (if ($fail | length) == 0 and ($pend | length) > 0 then "wait for CI" else empty end),
             (if $pr.reviewDecision == "CHANGES_REQUESTED" then "address requested changes"
              elif $pr.reviewDecision == "REVIEW_REQUIRED" then "get a review" else empty end) ]
           | if length == 0 then
-              (if $pr.mergeStateStatus == "BLOCKED" then "blocked by a branch rule (check required reviews/checks)"
-               else "ready to merge" end)
-            else join("; ") end )
-    ),
-    ""
+              (if $pr.mergeStateStatus == "BLOCKED" then "blocked by a branch rule" else "merge" end)
+            else join("; ") end ) ]
+    | "| " + (map(cell) | join(" | ")) + " |" ),
+  ""
 ' "$TMP/all.jsonl"
