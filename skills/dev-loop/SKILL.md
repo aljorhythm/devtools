@@ -86,6 +86,13 @@ where the two differ, the app wins.
    limit exceeded" with 97 subscriptions, 93 of them for merged or closed PRs, 2026-12-20.)*
    - **Merged:** sync (step 0), clean up what the item left behind (`clean-up`: its worktree and branch, its
      listener, a server still running, temp folders), say so, and pick the next item.
+     Use `clean-up`'s report rather than deleting by hand: the repo has usually deleted the merged branch
+     already. To see the merge's deploy finish, watch its run, with no `sleep`:
+     `gh run watch <id> --exit-status` in the background (the id from
+     `gh run list --branch <trunk> --limit 1 --json databaseId --jq '.[0].databaseId'`), then check the
+     deployed commit once. The hook says so after a `sleep` followed by a look at workflow runs. *(Source: a
+     session, after a merge, deleted the branch's remote by hand (already gone), then ran "sleep 240, then
+     list main's runs and read the deployed commit", 2026-12-25.)*
    - **Checks failed, a conflict, a review:** fix it as below, push, listen again.
    - **Closed without merging:** say so and stop.
 

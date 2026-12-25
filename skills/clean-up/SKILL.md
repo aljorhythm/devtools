@@ -66,6 +66,12 @@ space freed if it matters), what was kept and why, and what's waiting on the use
   merged, the folder is gone. "Looks old" is a reason to ask, not to delete.
 - **One removal per thing:** a worktree with `git worktree remove` (never `rm -rf`, which leaves git's record
   behind), a branch with `git branch -D` or `git push origin --delete`, a process with `kill` (not `kill -9` first).
+- **Delete only what's still there.** Most repos delete a pull request's branch when it merges, so a
+  `git push origin --delete` after a merge fails with "remote ref does not exist". Take the commands from the
+  report, which lists only what exists; by hand, look first:
+  `git ls-remote --exit-code --heads origin <branch> >/dev/null && git push origin --delete <branch>`.
+  *(Source: a session deleted a merged branch's remote by hand and got "failed to push some refs"; the user:
+  "don't delete if already missing", 2026-12-25.)*
 - **A cache isn't rubbish:** a tool's cache folder in the temp directory makes the next run faster. Leave it unless
   space is the problem.
 
