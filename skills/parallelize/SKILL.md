@@ -46,8 +46,10 @@ Everything else is dependent. Put the dependent parts in order.
 
 ## 5. Integrate at the end
 
-- **Wait for results without polling loops:** task notifications for subagents, `gh pr checks <n> --watch` or
-  `gh event listen` for PRs.
+- **Wait for results without polling or watching:** task notifications for subagents; for a PR, its events,
+  with dev-loop's listener in the background (`node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url>`),
+  not `gh pr checks --watch`, which holds the session on one PR. *(Source: a session sat on
+  `gh pr checks <n> --watch --interval 20`; the user: "why are we still watching PR synchronously", 2026-12-25.)*
 - **Verify each claim against the source.** A subagent's report is model output: open the PR, read the diff, check
   the CI run before relying on it.
 - Then do the dependent steps, in order.

@@ -146,8 +146,9 @@ stops with an exit code instead of guessing:
 2. **Amend, fetch and rebase** onto the PR's target. A conflict stops it (exit 3). If nothing is left after the
    rebase, the change is already upstream (exit 4).
 3. **Re-check the PR is open, then push** with `--force-with-lease`.
-4. **Confirm** the PR's head is the pushed commit (exit 5 if not), then wait for CI on that exact commit (exit 6
-   if it fails or never starts).
+4. **Confirm** the PR's head is the pushed commit (exit 5 if not). It doesn't wait for CI: the PR's listener says
+   when the checks finish (section 6). `--wait` blocks on that exact commit's run instead (exit 6 if it fails or
+   never starts), for where nothing listens.
 
 It also checks with `git patch-id` that the rebase left your change unchanged, unless you resolved conflicts.
 The manual steps below are what it automates. *(Source: aljorhythm/devtools #13 and a private app's PR, 2026-11-29.)*
@@ -269,17 +270,26 @@ elif git remote get-url origin | grep -q gitlab; then
 fi
 ```
 
-### 6. Wait for the pipeline on *this* commit
+### 6. The pipeline, on *this* commit: listen, don't watch
 
-Watch the run for the commit you just pushed, not the newest run on the branch. Right after a push, the newest
-run can still be the previous commit's, and a PR reads as pending or BLOCKED while it's actually green:
+Don't sit on `gh pr checks --watch` or `gh run watch` for a PR: it holds the session on one PR and polls. Listen
+to the PR's events in the background and carry on (dev-loop's step 7):
 
 ```bash
-SHA=$(git rev-parse HEAD)
-ID=$(gh run list --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')   # retry until non-empty
-gh run watch "$ID" --exit-status
-gh pr view --json mergeStateStatus -q .mergeStateStatus                              # CLEAN when mergeable
+node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url>     # Bash with run_in_background; exits on an event
 ```
+
+When it exits, read the checks of the commit you pushed, not the newest run on the branch. Right after a push,
+the newest run can still be the previous commit's, and a PR reads as pending or BLOCKED while it's actually green:
+
+```bash
+gh api "repos/{owner}/{repo}/commits/$(git rev-parse HEAD)/check-runs" --jq '.check_runs[] | "\(.name) \(.conclusion)"'
+gh pr view --json mergeStateStatus -q .mergeStateStatus          # CLEAN when mergeable
+```
+
+A run with no PR (the default branch's deploy) has no events to listen to: `gh run watch <id> --exit-status` in
+the background is right there. *(Source: a session sat on `gh pr checks <n> --watch --interval 20`; the user:
+"why are we still watching PR synchronously", 2026-12-25.)*
 
 *(Source: a private app's first PR, 2026-11-29.)*
 
