@@ -84,7 +84,8 @@ where the two differ, the app wins.
    once the PR has merged or closed it deletes that PR's subscriptions. Each subscription outlives the command by
    24 hours and the account has a limit. *(Source: sessions listening after every PR hit "HTTP 422: Subscription
    limit exceeded" with 97 subscriptions, 93 of them for merged or closed PRs, 2026-12-20.)*
-   - **Merged:** sync (step 0), say so, and pick the next item.
+   - **Merged:** sync (step 0), clean up what the item left behind (`clean-up`: its worktree and branch, its
+     listener, a server still running, temp folders), say so, and pick the next item.
    - **Checks failed, a conflict, a review:** fix it as below, push, listen again.
    - **Closed without merging:** say so and stop.
 
@@ -139,4 +140,6 @@ where the two differ, the app wins.
   a polling loop and not `sleep` then a look.
   Before amending, check it's still open.
 - **Learned something worth keeping** (a mistake and its fix, a correction)? `capture-learnings`.
+- **Finished an item, or ending the session?** `clean-up`: it reports what's left over (worktrees, branches,
+  listeners for PRs that merged or closed, servers, temp folders) and removes only what's provably finished.
 - **Secrets** live in Doppler: never print, log, commit or store a value; check presence by name.
