@@ -9,11 +9,30 @@
 // away from a branch whose PR merged or closed, and only with no uncommitted changes. Output: Markdown in a
 // fixed order; the same state gives the same report. Exits 1 if the sync failed.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { basename } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // ---- pure helpers (tested) ----
+
+/**
+ * Skills the repo pins that also have a copy in the user's own skills folder with different text: typing /<name>
+ * can load that old copy instead of the repo's. `read` gives a file's text, or null when there's none.
+ */
+export function shadowed(lockText: string, repoSkills: string, userSkills: string, read: (path: string) => string | null): string[] {
+  let names: string[];
+  try {
+    names = Object.keys((JSON.parse(lockText) as { skills?: Record<string, unknown> }).skills ?? {});
+  } catch {
+    return [];
+  }
+  return names.sort().filter((name) => {
+    const mine = read(join(repoSkills, name, "SKILL.md")), theirs = read(join(userSkills, name, "SKILL.md"));
+    return mine !== null && theirs !== null && mine !== theirs;
+  });
+}
 
 /** Join items with ", ", capped at max, with "+N more". */
 export function list(items: string[], max: number): string {
@@ -199,6 +218,34 @@ function run(cmd: string, args: string[]): { ok: boolean; last: string } {
   return { ok: r.status === 0, last: out[out.length - 1] ?? "" };
 }
 
+/** Installs the pinned skills when the installed ones aren't those; returns report lines, and adds to `actions`. */
+function skillsCurrent(install: boolean, actions: string[]): string[] {
+  // Installed skills that aren't the ones the lock pins, whether or not anything landed: .claude/skills/ is ignored, so
+  // a new worktree, or a pull made without this script, leaves old copies. The last lock installed is remembered in the
+  // git dir (its SHA-256), the same file dev-loop's session-start hook reads, so a current checkout costs one hash.
+  const out: string[] = [];
+  if (install && existsSync("skills-lock.json")) {
+    const lock = readFileSync("skills-lock.json", "utf8");
+    const want = createHash("sha256").update(lock).digest("hex");
+    const stamp = join(git(["rev-parse", "--absolute-git-dir"]), "skills-lock.installed");
+    const last = existsSync(stamp) ? readFileSync(stamp, "utf8").trim() : "";
+    if (actions.includes("reinstalled skills from skills-lock.json")) writeFileSync(stamp, `${want}\n`);
+    else if (last !== want && !actions.some((a) => a.startsWith("skills install FAILED"))) {
+      const r = run("npx", ["-y", "skills", "install", "--frozen-lockfile", "--force"]);
+      actions.push(r.ok ? "installed the skills skills-lock.json pins (the installed copies weren't those)" : `skills install FAILED: ${r.last}`);
+      if (r.ok) writeFileSync(stamp, `${want}\n`);
+      if (ok(["ls-files", "--error-unmatch", "skills-lock.json"]) && !ok(["diff", "--quiet", "--", "skills-lock.json"])) ok(["checkout", "-q", "--", "skills-lock.json"]);
+    }
+    const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null);
+    const old = shadowed(lock, join(".claude", "skills"), join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "skills"), read);
+    if (old.length)
+      out.push(
+        `- **Old copies outside the repo:** ${list(old, 8)} in the user's own skills folder differ from this repo's, and /<name> can load the old one. The user's to remove: npx skills remove ${old.join(" ")} -g -y`,
+      );
+  }
+  return out;
+}
+
 function findTrunk(given: string | undefined): string | null {
   const candidates = [
     given,
@@ -291,6 +338,8 @@ export function main(argv: string[]): number {
 
   const out: string[] = [`## ${name}: ${status}`];
   if (base === tip) {
+    out.push(...skillsCurrent(install, actions));
+    if (actions.length) out.push(`- **Actions:** ${actions.join("; ")}`);
     console.log(out.join("\n"));
     return status.startsWith("failed") ? 1 : 0;
   }
@@ -392,6 +441,7 @@ export function main(argv: string[]): number {
       actions.push("installs skipped (--no-install): run the app's install and skills install");
     }
   }
+  out.push(...skillsCurrent(install, actions));
   out.push(`- **Actions:** ${actions.length ? actions.join("; ") : "none"}`);
   console.log(out.join("\n"));
   return status.startsWith("failed") ? 1 : 0;

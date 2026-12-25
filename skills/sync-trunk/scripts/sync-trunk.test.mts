@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buckets, collapse, commitTypes, decide, depsDiff, envNames, installCommand, list, skillsDiff, type State } from "./sync-trunk.mts";
+import { buckets, collapse, commitTypes, decide, depsDiff, envNames, installCommand, list, shadowed, skillsDiff, type State } from "./sync-trunk.mts";
 
 test("list caps and counts the rest", () => {
   assert.equal(list(["a", "b", "c"], 2), "a, b, +1 more");
@@ -179,6 +179,57 @@ test("runs when started through a symlink to its folder", () => {
     symlinkSync(fileURLToPath(new URL(".", import.meta.url)), join(dir, "scripts"));
     const r = spawnSync(process.execPath, [join(dir, "scripts", "sync-trunk.mts"), "--no-install"], { cwd: dir, encoding: "utf8", env: { ...process.env, GH_TOKEN: "" } });
     assert.match(r.stdout, /^## /m, `no report: ${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("shadowed: pinned skills with a different copy in the user's own folder", () => {
+  const files: Record<string, string> = {
+    "repo/a/SKILL.md": "new", "user/a/SKILL.md": "old", // differs
+    "repo/b/SKILL.md": "same", "user/b/SKILL.md": "same",
+    "repo/c/SKILL.md": "only here",
+    "user/d/SKILL.md": "not pinned",
+  };
+  const read = (path: string) => files[path] ?? null;
+  assert.deepEqual(shadowed(JSON.stringify({ skills: { c: {}, b: {}, a: {} } }), "repo", "user", read), ["a"]);
+  assert.deepEqual(shadowed("not json", "repo", "user", read), []);
+});
+
+// Nothing landed, but the installed skills aren't the lock's (a new worktree, a pull made by hand): installs them once,
+// and names an old copy in the user's own folder. A stand-in npx records the call.
+test("already current: installs the pinned skills when they weren't the last installed, once", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sync-trunk-skills-"));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+  const sh = (cwd: string, ...args: string[]) => assert.equal(spawnSync("git", args, { cwd, encoding: "utf8", env }).status, 0);
+  const script = fileURLToPath(new URL("./sync-trunk.mts", import.meta.url));
+  try {
+    const origin = join(dir, "origin.git"), me = join(dir, "me"), bin = join(dir, "bin"), home = join(dir, "home"), calls = join(dir, "calls");
+    sh(dir, "init", "-q", "--bare", "-b", "main", origin);
+    sh(dir, "clone", "-q", origin, me);
+    writeFileSync(join(me, ".gitignore"), ".claude/\n");
+    writeFileSync(join(me, "skills-lock.json"), JSON.stringify({ skills: { x: {} } }));
+    sh(me, "add", ".");
+    sh(me, "commit", "-q", "-m", "feat: first");
+    sh(me, "push", "-q", "origin", "HEAD:main");
+    sh(me, "fetch", "-q");
+    for (const [root, text] of [[join(me, ".claude"), "new"], [home, "old"]] as const) {
+      mkdirSync(join(root, "skills", "x"), { recursive: true });
+      writeFileSync(join(root, "skills", "x", "SKILL.md"), text);
+    }
+    mkdirSync(bin);
+    writeFileSync(join(bin, "npx"), `#!/usr/bin/env bash\necho "$*" >> "${calls}"\n`, { mode: 0o755 });
+    const run = () => spawnSync(process.execPath, [script], { cwd: me, encoding: "utf8", env: { ...env, GH_TOKEN: "", PATH: `${bin}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: home } });
+
+    let r = run();
+    assert.match(r.stdout, /^## me: already current/);
+    assert.match(r.stdout, /\*\*Old copies outside the repo:\*\* x in the user's own skills folder/);
+    assert.match(r.stdout, /\*\*Actions:\*\* installed the skills skills-lock\.json pins/);
+    assert.equal(readFileSync(calls, "utf8"), "-y skills install --frozen-lockfile --force\n");
+
+    r = run();
+    assert.doesNotMatch(r.stdout, /Actions/);
+    assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1, "not installed again");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
