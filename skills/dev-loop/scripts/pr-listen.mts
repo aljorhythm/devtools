@@ -8,6 +8,10 @@
 // for PRs long merged. Every listen uses the same events, so a PR's listens share one subscription; a merged or
 // closed PR has no more events to wait for, so its subscriptions go. Exits with gh event listen's status.
 //
+// One event isn't worth waking for: the PR's state changed, and it is open and not a draft. That is "marked ready
+// for review" (or reopened), usually by the session itself a moment ago, and there is nothing to do about it. The
+// script says so and listens again.
+//
 // A PR that has already merged or closed is said so at once, with no listening: events from before the listen
 // starts are never delivered, so a listener started after the merge waited out its whole timeout.
 import { spawnSync } from "node:child_process";
@@ -41,6 +45,22 @@ export function done(state: string): boolean {
   return state === "MERGED" || state === "CLOSED";
 }
 
+/**
+ * True when what `gh event listen` printed ends in a state change and the PR is now open and not a draft: it was
+ * marked ready for review (or reopened). Merged, closed and "back to draft" are state changes worth waking for.
+ */
+export function onlyReady(listened: string, pr: { state: string; isDraft: boolean }): boolean {
+  const last = listened.split("\n").filter((l) => l.startsWith("{")).at(-1);
+  if (!last) return false;
+  let type = "";
+  try {
+    type = JSON.parse(last).type ?? "";
+  } catch {
+    return false;
+  }
+  return type === "com.github.pull_request.state.changed.v1" && pr.state === "OPEN" && pr.isDraft === false;
+}
+
 /** Delete this PR's subscriptions if it has merged or closed. Returns how many went. */
 export function cleanUp(url: string): number {
   const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
@@ -67,7 +87,24 @@ export function main(argv: string[]): number {
     return 0;
   }
   const rest = argv.slice(1);
-  const listen = spawnSync("gh", ["event", "listen", "--resource", url, "--event", EVENTS, ...rest], { stdio: "inherit" });
+  let listen;
+  for (;;) {
+    listen = spawnSync("gh", ["event", "listen", "--resource", url, "--event", EVENTS, ...rest], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    if (listen.status !== 0) break;
+    const now = gh(["pr", "view", url, "--json", "state,isDraft"]);
+    let pr = { state: "", isDraft: true };
+    try {
+      pr = JSON.parse(now.out);
+    } catch {
+      // gh couldn't say: treat the event as one to wake for
+    }
+    if (!onlyReady(listen.stdout ?? "", pr)) break;
+    console.log(`${url} was marked ready for review: nothing to act on, listening again`);
+  }
+  process.stdout.write(listen.stdout ?? "");
   const gone = cleanUp(url);
   if (gone > 0) console.log(`${url} is done: deleted its ${gone} event subscription(s)`);
   return listen.status ?? 1;

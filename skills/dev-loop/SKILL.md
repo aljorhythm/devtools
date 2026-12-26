@@ -100,7 +100,9 @@ where the two differ, the app wins.
    node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url>
    ```
 
-   It exits after one event: read the PR, act, and listen again. It runs `gh event listen` with one fixed set of
+   It exits after one event: read the PR, act, and listen again. It doesn't exit for "marked ready for review":
+   there's nothing to act on, so it says so and keeps listening. *(Source: every `gh pr ready` woke the session
+   that ran it, to start the same listener again, 2026-12-26.)* It runs `gh event listen` with one fixed set of
    events (merged or closed, checks done, a conflict, a review), so a PR's listens share one subscription, and
    once the PR has merged or closed it deletes that PR's subscriptions. Each subscription outlives the command by
    24 hours and the account has a limit. *(Source: sessions listening after every PR hit "HTTP 422: Subscription
