@@ -59,6 +59,21 @@ where the two differ, the app wins.
    suite to the PR's CI. Format with the app's own pinned formatter, never the latest. Quote the results.
    *(Source: a full suite took over 20 minutes on the remote dev VM and about 2 in CI, where every PR runs it
    anyway; pipeline-time audit, 2026-12-13.)*
+
+   **A hook keeps the formatter pinned:** `scripts/formatter-hook.mts` refuses `prettier`, `eslint`, `oxlint`,
+   `dprint` or `biome` run as `@latest`, through `pnpm dlx`, `bunx` or `yarn dlx` with no version, or through
+   `npx` when it isn't installed in the folder (each downloads the newest release), and says to use the pinned
+   one. *(Source: a read of the shared skills found "never the latest" had nothing behind it, 2026-12-26.)* Each
+   repo wires it in its committed `.claude/settings.json`:
+
+   ```json
+   {
+     "hooks": {
+       "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "timeout": 10,
+         "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/formatter-hook.mts\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/dev-loop/scripts/formatter-hook.mts\"; [ -f \"$f\" ] && node \"$f\" || true" }] }]
+     }
+   }
+   ```
 5. **Look** with the app's preview skill (`<app>-preview`) when anything visible changed, and report anything odd,
    related or not. UI PRs carry desktop and phone screenshots (`gather-evidence`).
    A state the fixtures can't reach (an error, an empty or loading state) is no exception: force it with
