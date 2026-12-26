@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { EVENTS, prUrl, subscriptionsOn } from "./pr-listen.mts";
+import { done, EVENTS, prUrl, subscriptionsOn } from "./pr-listen.mts";
 
 test("subscriptionsOn picks this PR's subscriptions only", () => {
   const subs = [
@@ -40,4 +40,45 @@ test("runs when started through a symlink to its folder", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("done: merged or closed, not open", () => {
+  assert.equal(done("MERGED"), true);
+  assert.equal(done("CLOSED"), true);
+  assert.equal(done("OPEN"), false);
+  assert.equal(done(""), false); // gh failed: listen anyway
+});
+
+// A stand-in gh: answers `pr view` with STATE, lists no subscriptions, and records every call.
+const run = (state: string) => {
+  const dir = mkdtempSync(join(tmpdir(), "pr-listen-gh-"));
+  const log = join(dir, "calls");
+  writeFileSync(
+    join(dir, "gh"),
+    `#!/usr/bin/env bash\necho "$*" >> "${log}"\ncase "$1 $2" in "pr view") echo "$STATE" ;; "event subscription") echo "[]" ;; "event listen") echo '{"type":"x"}' ;; esac\n`,
+    { mode: 0o755 },
+  );
+  try {
+    const script = fileURLToPath(new URL("./pr-listen.mts", import.meta.url));
+    const r = spawnSync(process.execPath, [script, "https://github.com/o/r/pull/7"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, STATE: state },
+    });
+    return { status: r.status, out: r.stdout, calls: readFileSync(log, "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("a PR that already merged: says so and never listens", () => {
+  const r = run("MERGED");
+  assert.equal(r.status, 0);
+  assert.match(r.out, /pull\/7 is already merged: nothing to listen for/);
+  assert.doesNotMatch(r.calls, /event listen/);
+});
+
+test("an open PR: listens", () => {
+  const r = run("OPEN");
+  assert.equal(r.status, 0);
+  assert.match(r.calls, /event listen --resource https:\/\/github\.com\/o\/r\/pull\/7 /);
 });

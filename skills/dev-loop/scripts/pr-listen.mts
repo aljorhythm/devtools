@@ -7,6 +7,9 @@
 // limit. Sessions listening after every PR filled it ("HTTP 422: Subscription limit exceeded") with subscriptions
 // for PRs long merged. Every listen uses the same events, so a PR's listens share one subscription; a merged or
 // closed PR has no more events to wait for, so its subscriptions go. Exits with gh event listen's status.
+//
+// A PR that has already merged or closed is said so at once, with no listening: events from before the listen
+// starts are never delivered, so a listener started after the merge waited out its whole timeout.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,10 +36,15 @@ function gh(args: string[]): { status: number; out: string } {
   return { status: r.status ?? 1, out: (r.stdout ?? "").trim() };
 }
 
+/** Merged or closed: no more events will come. */
+export function done(state: string): boolean {
+  return state === "MERGED" || state === "CLOSED";
+}
+
 /** Delete this PR's subscriptions if it has merged or closed. Returns how many went. */
 export function cleanUp(url: string): number {
   const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
-  if (state !== "MERGED" && state !== "CLOSED") return 0;
+  if (!done(state)) return 0;
   const list = gh(["event", "subscription", "list", "-L", "1000", "--json", "id,resourceUrl"]);
   if (list.status !== 0) return 0;
   const ids = subscriptionsOn(JSON.parse(list.out || "[]"), url);
@@ -51,6 +59,12 @@ export function main(argv: string[]): number {
   if (!url) {
     console.error("usage: pr-listen.mts <pr-url> [--timeout <duration>]");
     return 2;
+  }
+  const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
+  if (done(state)) {
+    cleanUp(url);
+    console.log(`${url} is already ${state.toLowerCase()}: nothing to listen for. Read it and act.`);
+    return 0;
   }
   const rest = argv.slice(1);
   const listen = spawnSync("gh", ["event", "listen", "--resource", url, "--event", EVENTS, ...rest], { stdio: "inherit" });

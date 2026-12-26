@@ -90,6 +90,8 @@ where the two differ, the app wins.
    once the PR has merged or closed it deletes that PR's subscriptions. Each subscription outlives the command by
    24 hours and the account has a limit. *(Source: sessions listening after every PR hit "HTTP 422: Subscription
    limit exceeded" with 97 subscriptions, 93 of them for merged or closed PRs, 2026-12-20.)*
+   Started on a PR that has already merged or closed, it says so and exits at once. *(Source: a listener started
+   after its PR merged waited out its two hours, 2026-12-26.)*
    - **Merged:** sync (step 0), clean up what the item left behind (`clean-up`: its worktree and branch, its
      listener, a server still running, temp folders), say so, and pick the next item.
      Use `clean-up`'s report rather than deleting by hand: the repo has usually deleted the merged branch
