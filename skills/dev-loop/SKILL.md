@@ -156,14 +156,16 @@ columns "PR", "description", "rebased", "conflict", "CI passed".)*
 ```markdown
 | PR | Description | Rebased | Conflicts | CI | Next |
 | --- | --- | --- | --- | --- | --- |
-| [app #12](https://github.com/owner/app/pull/12) | fix: pause the server through pm2 | yes | none | passed | merge |
-| [app #13](https://github.com/owner/app/pull/13) | fix: the deploy's secrets [draft] | yes | none | running | mark ready |
-| [app #9](https://github.com/owner/app/pull/9) | docs: the work item | - | - | - | merged |
+| [app #12](https://github.com/owner/app/pull/12 ) | fix: pause the server through pm2 | yes | none | passed | merge |
+| [app #13](https://github.com/owner/app/pull/13 ) | fix: the deploy's secrets [draft] | yes | none | running | mark ready |
+| [app #9](https://github.com/owner/app/pull/9 ) | docs: the work item | - | - | - | merged |
 
 **Needs you:** merge #12.
 **Question:** delete the three old branches? I'd delete them.
 ```
 
+- **A space after each link's URL,** as `check-prs` prints it: where the raw text is shown, the clickable URL then
+  ends at the space, not at the bracket.
 - **One row per PR that changed this turn or still needs someone.** A PR that merged or closed this turn gets a
   row with `-` in the middle columns and `merged` or `closed` under Next. Leave out a PR that merged in an
   earlier turn, and anything said before.

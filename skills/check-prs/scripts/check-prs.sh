@@ -117,7 +117,9 @@ jq -rs '
     | ([ $overlaps[] | select([.r, .n] > [($pr | rank), $pr.number]) ]) as $after
     | ($pr | conflicting) as $dirty
     | ((($pr | files) - (($pr | files) - $pr.baseFiles))) as $baseConflict
-    | [ "[\($pr.repo | split("/")[1]) #\($pr.number)](\($pr.url))",
+    # A space before the closing bracket: still a Markdown link, and a terminal that makes the raw text clickable
+    # stops the URL at the space instead of taking the bracket with it.
+    | [ "[\($pr.repo | split("/")[1]) #\($pr.number)](\($pr.url) )",
         ($pr.title + (if $pr.isDraft then " [draft]" else "" end)),
         ( if $pr.behind == null then "unknown"
           elif $pr.mergeStateStatus == "BEHIND" then "no: \($pr.behind) behind, required"
