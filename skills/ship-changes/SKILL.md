@@ -163,6 +163,12 @@ If `gh pr create` says "you must first push the current branch" right after a pu
 shallow clone), name the branch: `gh pr create --head <branch> --repo <owner/repo> …`. *(Source: aljorhythm/devtools
 #49, 2026-12-14.)*
 
+**On GitHub, open it with the script,** after pushing: `scripts/open-pr.sh <title> <body-file> [--base <branch>]
+[--repo <owner/repo>]`. It checks the body has its Problem and Sequence sections and passes the repo's doc-check,
+checks the branch is on the remote at this commit, opens the PR as a draft assigned to you, and prints its URL and
+the listener to start. Run twice, it opens one PR: the second run prints the open one. *(Source: a read of the
+shared skills found these were five separate instructions, each missed at least once, 2026-12-26.)*
+
 - **Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to
   merge, use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
 - **Don't stack PRs/MRs.** Branch every one off the target (`main`/`master`), never off another unmerged PR's
