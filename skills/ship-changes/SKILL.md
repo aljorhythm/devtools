@@ -262,6 +262,23 @@ the remote if it matches the state you expect. Use `--force` only if absolutely 
 - **One writer per branch**: only rewrite or force-push branches you are driving
 - **Test before pushing**: Run tests locally to catch issues early
 
+**A hook refuses three commands before they run,** and says what to run instead: `scripts/push-guard-hook.mts`
+(a push with `--force` and no lease, a push to `main`/`master`/`develop`, `git reset --soft origin/<branch>`).
+`--no-verify` stays a judgement: it's allowed where the conditions allow it, so the hook lets it through. Text
+that only mentions one of the three (a commit message, a here-document) passes. When the user asked for exactly
+that command, put `SHIP_GUARD=off` in front of it. *(Source: a read of the shared skills found these were only
+lines in this file, with nothing behind them, 2026-12-26.)* Each repo wires it in its committed
+`.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "timeout": 10,
+      "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/ship-changes/scripts/push-guard-hook.mts\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/ship-changes/scripts/push-guard-hook.mts\"; [ -f \"$f\" ] && node \"$f\" || true" }] }]
+  }
+}
+```
+
 ## Contributing
 
 Improvements to this skill should be raised as a PR against the `master` branch
