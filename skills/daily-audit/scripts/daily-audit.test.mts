@@ -109,6 +109,26 @@ test("open and merged PRs: age and checks; a merge with no evidence and a failed
   ]);
 });
 
+test("an open PR's checks: a failed commit status and a timed-out or cancelled run are failing; a pending status and a run with no conclusion yet are running", () => {
+  const pr = (number: number, ...statusCheckRollup: unknown[]) =>
+    ({ number, title: "t", createdAt: hoursAgo(1), mergeStateStatus: "CLEAN", statusCheckRollup, isDraft: false, url: `https://example.com/pr/${number}` });
+  const run = (status: string, conclusion: string) => ({ __typename: "CheckRun", status, conclusion });
+  const status = (state: string) => ({ __typename: "StatusContext", state });
+  const passed = run("COMPLETED", "SUCCESS");
+  const out = audit(["o/r"], routes("o/r", [["^pr list .*--state open", [
+    pr(1, passed, status("FAILURE")), pr(2, passed, status("ERROR")), pr(3, passed, run("COMPLETED", "TIMED_OUT")),
+    pr(4, passed, run("COMPLETED", "CANCELLED")), pr(5, passed, run("COMPLETED", "STARTUP_FAILURE")), pr(6, passed, run("COMPLETED", "ACTION_REQUIRED")),
+    pr(7, passed, status("PENDING")), pr(8, passed, run("IN_PROGRESS", "")), pr(9, passed, run("QUEUED", "")), pr(10, passed, status("EXPECTED")),
+    pr(11, run("IN_PROGRESS", ""), status("FAILURE")),
+    pr(12, passed, status("SUCCESS"), run("COMPLETED", "SKIPPED"), run("COMPLETED", "NEUTRAL")), pr(13),
+  ]]]));
+  const checks = Object.fromEntries([...out.stdout.matchAll(/pr\/(\d+)\) t: 1h old, checks (\w+),/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(checks, {
+    1: "failing", 2: "failing", 3: "failing", 4: "failing", 5: "failing", 6: "failing",
+    7: "running", 8: "running", 9: "running", 10: "running", 11: "failing", 12: "pass", 13: "none",
+  });
+});
+
 test("the lock differs from skills/, a devtools pin is behind, and github-audit's failures are listed", () => {
   mkdirSync(join(tmp, "skills", "github-audit", "scripts"), { recursive: true });
   writeFileSync(join(tmp, "skills", "github-audit", "scripts", "audit.sh"), "echo 'PASS     a = true'\necho 'FAIL     b = true (want false)'\necho 'BLOCKED  c'\n");

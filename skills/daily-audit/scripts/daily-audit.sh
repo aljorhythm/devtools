@@ -43,7 +43,10 @@ for repo in "$@"; do
     | jq -r --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
         if length == 0 then "  - none" else .[] |
           ((($now | fromdate) - (.createdAt | fromdate)) / 3600 | floor) as $h |
-          ([.statusCheckRollup[]? | .conclusion // .status] | if any(. == "FAILURE") then "failing" elif any(. == "IN_PROGRESS" or . == "QUEUED" or . == "PENDING") then "running" elif length == 0 then "none" else "pass" end) as $c |
+          # A check run has a status and, once finished, a conclusion ("" until then); a commit status has only a state.
+          ([.statusCheckRollup[]? | .state // (if (.conclusion // "") != "" then .conclusion else .status end)] |
+            if any(IN("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED")) then "failing"
+            elif any(IN("SUCCESS", "SKIPPED", "NEUTRAL") | not) then "running" elif length == 0 then "none" else "pass" end) as $c |
           "  - [#\(.number)](\(.url)) \(.title[0:70]): \(if $h >= 48 then "\($h / 24 | floor)d" else "\($h)h" end) old, checks \($c), \(.mergeStateStatus)\(if .isDraft then ", draft" else "" end)" end'
 
   echo "- **Merged since $since_iso:**"
