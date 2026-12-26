@@ -50,6 +50,9 @@ where the two differ, the app wins.
 1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
    `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
    deletes its file.
+   Before starting, look at the open PRs, drafts included (`gh pr list --state open`): if one already covers the
+   item, say so and pick another, or ask its session. *(Source: a session built a change another session's draft
+   PR already covered, 2026-12-24.)*
 2. **Branch** from the latest `main`: `feat/…`, `fix/…`, `test/…`, `dev/…` (tooling and docs), unless the app
    says otherwise. **One PR per concern:** a bug found along the way gets its own branch.
 3. **Test first** with the app's TDD skill (`<app>-tdd`): a failing test at the right level, then the smallest
@@ -151,6 +154,9 @@ where the two differ, the app wins.
    - **Before editing the branch again** (a fix, review feedback, a new change), pull the latest `main` into it
      and read the skill and doc changes that landed (`ship-changes`' `pull-base.sh`).
    - **One writer per branch:** don't push to or rebase another session's branch.
+   - **A new gate in the deploy pipeline** is checked against production as it is today, not only against the
+     state the change wants. Read what production holds now (variable names only) and say in the PR what the gate
+     does on the first deploy after merge. *(Source: a private app's deploy gate, 2026-12-24.)*
    - **Force-pushed a branch other PRs are stacked on?** Rebase them onto it straight away: until then GitHub
      shows the whole stack as their changes. *(Source: a private app's stacked PRs; a reviewer was confused by a
      PR's diff listing files from the PR beneath it, 2026-12-20.)*
