@@ -151,6 +151,11 @@ where the two differ, the app wins.
 8. **Keep it mergeable** until it's merged or closed:
    - **CI** on the PR is the result that counts: wait for it on *this* commit and fix failures before handing
      over.
+   - **Re-run a failed job once,** and only when its log says the cause is outside the PR (a host's error, a
+     network timeout). When it fails again, above all at a different step, stop re-running: what the first run
+     left behind (a half-made environment, a stale cache) is now the cause, so read that, and say what you
+     found. *(Source: a private app's preview deploy, re-run twice in 15 minutes; the first failure had left an
+     environment that every later run reused, 2026-12-26.)*
    - **Behind `main` is fine:** don't rebase just to catch up.
    - **A conflict needs a rebase** by hand, understanding both sides, then `--force-with-lease`.
    - **Before editing the branch again** (a fix, review feedback, a new change), pull the latest `main` into it
