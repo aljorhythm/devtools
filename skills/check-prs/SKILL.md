@@ -46,8 +46,12 @@ columns, the same in every session's report, 2026-12-25.)*
 ```markdown
 | PR | Description | Rebased | Conflicts | CI | Next |
 | --- | --- | --- | --- | --- | --- |
-| [repo #24](https://github.com/owner/repo/pull/24) | docs: some change | yes | none | passed | merge |
+| [repo #24](https://github.com/owner/repo/pull/24 ) | docs: some change | yes | none | passed | merge |
 ```
+
+The space after each URL is on purpose: it's still a link as Markdown, and where the raw text is shown (a terminal's
+collapsed command output) the clickable URL ends at the space, not at the bracket. *(Source: the user pressed a link
+in the raw output and the URL had the closing bracket on it, 2026-12-26.)*
 
 - **Rebased:** `yes` | `N behind, fine` | `no: N behind, required` (the repo requires up to date)
 - **Conflicts:** `none` | `yes: files` | `after #N merges (files)` | `#N after this (files)`
