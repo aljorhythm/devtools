@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { done, EVENTS, onlyReady, prUrl, subscriptionsOn } from "./pr-listen.mts";
+import { again, done, EVENTS, onlyReady, prUrl, subscriptionsOn, until } from "./pr-listen.mts";
 
 test("subscriptionsOn picks this PR's subscriptions only", () => {
   const subs = [
@@ -128,4 +128,103 @@ esac
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const runCheck = (status: string, conclusion = "") => ({ status, conclusion });
+const passed = runCheck("COMPLETED", "SUCCESS");
+const open = { state: "OPEN", mergeable: "MERGEABLE", reviewDecision: "", statusCheckRollup: [passed] };
+
+test("until: the flag's value, taken out of what goes on to gh; anything else is refused", () => {
+  assert.deepEqual(until(["--timeout", "30m"]), { until: "event", rest: ["--timeout", "30m"] });
+  assert.deepEqual(until(["--until", "checks", "--timeout", "30m"]), { until: "checks", rest: ["--timeout", "30m"] });
+  assert.deepEqual(until(["--until", "merged"]), { until: "merged", rest: [] });
+  assert.equal(until(["--until", "green"]), null);
+  assert.equal(until(["--until"]), null);
+});
+
+test("again, until checks: while a check hasn't finished, on an open PR", () => {
+  assert.equal(again("checks", { ...open, statusCheckRollup: [passed, runCheck("IN_PROGRESS")] }), true);
+  assert.equal(again("checks", { ...open, statusCheckRollup: [passed, { state: "PENDING" }] }), true);
+  assert.equal(again("checks", open), false);
+  assert.equal(again("checks", { ...open, statusCheckRollup: [runCheck("COMPLETED", "FAILURE"), { state: "SUCCESS" }] }), false);
+  assert.equal(again("checks", { ...open, statusCheckRollup: [] }), true); // none reported yet
+  assert.equal(again("checks", { ...open, state: "MERGED", statusCheckRollup: [runCheck("QUEUED")] }), false);
+});
+
+test("again, until merged: while the PR is open and nothing needs acting on", () => {
+  assert.equal(again("merged", open), true);
+  assert.equal(again("merged", { ...open, statusCheckRollup: [runCheck("IN_PROGRESS")] }), true);
+  assert.equal(again("merged", { ...open, state: "MERGED" }), false);
+  assert.equal(again("merged", { ...open, state: "CLOSED" }), false);
+  assert.equal(again("merged", { ...open, statusCheckRollup: [passed, runCheck("COMPLETED", "TIMED_OUT")] }), false);
+  assert.equal(again("merged", { ...open, statusCheckRollup: [{ state: "ERROR" }] }), false);
+  assert.equal(again("merged", { ...open, mergeable: "CONFLICTING" }), false);
+  assert.equal(again("merged", { ...open, reviewDecision: "CHANGES_REQUESTED" }), false);
+});
+
+test("again, until the next event: never", () => {
+  assert.equal(again("event", { ...open, statusCheckRollup: [runCheck("IN_PROGRESS")] }), false);
+});
+
+// A stand-in gh: `pr view` answers the next line of VIEWS each time it's asked for the checks; `event listen` prints a checks event.
+const listenUntil = (flag: string, views: object[]) => {
+  const dir = mkdtempSync(join(tmpdir(), "pr-listen-until-"));
+  const calls = join(dir, "calls");
+  writeFileSync(join(dir, "views"), views.map((v) => JSON.stringify(v)).join("\n") + "\n");
+  writeFileSync(
+    join(dir, "gh"),
+    `#!/usr/bin/env bash
+echo "$*" >> "${calls}"
+case "$1 $2" in
+"event listen") echo '{"type":"${CHECKS}"}' ;;
+"pr view") case "$*" in
+  *statusCheckRollup*) n=$(grep -c "statusCheckRollup" "${calls}"); sed -n "\${n}p" "${join(dir, "views")}" ;;
+  *) echo OPEN ;; esac ;;
+"event subscription") echo "[]" ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  try {
+    const script = fileURLToPath(new URL("./pr-listen.mts", import.meta.url));
+    const r = spawnSync(process.execPath, [script, "https://github.com/o/r/pull/7", "--until", flag, "--timeout", "1m"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    });
+    const log = existsSync(calls) ? readFileSync(calls, "utf8") : ""; // no call at all when the flag is refused
+    return { status: r.status, out: r.stdout, err: r.stderr, listens: log.match(/^event listen/gm)?.length ?? 0, log };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("--until checks: listens through an event that leaves a check running, and says how the checks ended", () => {
+  const running = { ...open, isDraft: true, statusCheckRollup: [passed, runCheck("IN_PROGRESS")] };
+  const r = listenUntil("checks", [running, running, { ...open, isDraft: true }]);
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.listens, 2);
+  assert.match(r.out, /pull\/7: checks passed/);
+  assert.doesNotMatch(r.log, /--until/); // not passed on to gh
+  assert.match(r.log, /event listen .*--timeout 1m/);
+});
+
+test("--until checks, and they have already finished: says so and never listens", () => {
+  const r = listenUntil("checks", [{ ...open, isDraft: true, statusCheckRollup: [runCheck("COMPLETED", "FAILURE")] }]);
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.listens, 0);
+  assert.match(r.out, /pull\/7: checks failed/);
+});
+
+test("--until merged: listens through passing checks and stops at a failed one", () => {
+  const r = listenUntil("merged", [open, open, { ...open, statusCheckRollup: [runCheck("COMPLETED", "FAILURE")] }].map((v) => ({ ...v, isDraft: false })));
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.listens, 2);
+  assert.match(r.out, /pull\/7: checks failed/);
+});
+
+test("an unknown --until: usage, exit 2", () => {
+  const r = listenUntil("green", []);
+  assert.equal(r.status, 2);
+  assert.match(r.err, /--until checks\|merged/);
+  assert.equal(r.log, "");
 });

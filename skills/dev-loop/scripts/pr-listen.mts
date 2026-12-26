@@ -1,7 +1,13 @@
 // Wait for a PR's next event (merged, closed, a review, a conflict, checks done), then clean up: once the PR has
 // merged or closed, delete its event subscriptions.
 //
-//   node pr-listen.mts <pr-url> [--timeout <duration>]
+//   node pr-listen.mts <pr-url> [--until checks|merged] [--timeout <duration>]
+//
+// --until checks   keep listening until every check on the PR has finished, then say how they ended
+// --until merged   keep listening until the PR merges or closes, or something needs acting on: a check failed, a
+//                  conflict, a review asking for changes
+// Without it, the first event ends the wait. Sessions wrote the same shell loop round this script three times in a
+// day to wait for "all the checks" or "merged": an event comes for each check suite, not once when the last ends.
 //
 // Why: each `gh event listen` creates a subscription that outlives the command by 24 hours, and the account has a
 // limit. Sessions listening after every PR filled it ("HTTP 422: Subscription limit exceeded") with subscriptions
@@ -61,6 +67,53 @@ export function onlyReady(listened: string, pr: { state: string; isDraft: boolea
   return type === "com.github.pull_request.state.changed.v1" && pr.state === "OPEN" && pr.isDraft === false;
 }
 
+export type Until = "event" | "checks" | "merged";
+type Check = { name?: string; context?: string; status?: string; conclusion?: string; state?: string };
+export type Pr = { state: string; mergeable?: string; reviewDecision?: string; statusCheckRollup?: Check[] };
+
+/** --until's value and the arguments left for gh event listen; null when the value isn't one of the two. */
+export function until(args: string[]): { until: Until; rest: string[] } | null {
+  const i = args.indexOf("--until");
+  if (i < 0) return { until: "event", rest: args };
+  const value = args[i + 1];
+  if (value !== "checks" && value !== "merged") return null;
+  return { until: value, rest: [...args.slice(0, i), ...args.slice(i + 2)] };
+}
+
+// How a check ended: a check run has a status and, once finished, a conclusion ("" until then); a commit status has
+// only a state.
+const ended = (c: Check) => c.state ?? (c.conclusion ? c.conclusion : (c.status ?? ""));
+const PASSED = ["SUCCESS", "SKIPPED", "NEUTRAL"];
+const FAILED = ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED"];
+const failed = (pr: Pr) => (pr.statusCheckRollup ?? []).filter((c) => FAILED.includes(ended(c)));
+const running = (pr: Pr) => (pr.statusCheckRollup ?? []).filter((c) => !PASSED.includes(ended(c)) && !FAILED.includes(ended(c)));
+
+/** Whether to listen again after an event, for this --until. */
+export function again(until: Until, pr: Pr): boolean {
+  if (until === "event" || pr.state !== "OPEN") return false;
+  // No check reported yet is "not finished": a PR's checks take a moment to appear.
+  if (until === "checks") return (pr.statusCheckRollup ?? []).length === 0 || running(pr).length > 0;
+  return failed(pr).length === 0 && pr.mergeable !== "CONFLICTING" && pr.reviewDecision !== "CHANGES_REQUESTED";
+}
+
+/** One line on why the wait ended, for a PR that is still open. */
+function ending(url: string, pr: Pr): string {
+  const bad = failed(pr).map((c) => c.name ?? c.context ?? "a check");
+  if (bad.length) return `${url}: checks failed: ${[...new Set(bad)].join(", ")}`;
+  if (pr.mergeable === "CONFLICTING") return `${url}: has a conflict`;
+  if (pr.reviewDecision === "CHANGES_REQUESTED") return `${url}: a review asks for changes`;
+  return running(pr).length ? `${url}: checks running` : `${url}: checks passed`;
+}
+
+const VIEW = "state,isDraft,mergeable,reviewDecision,statusCheckRollup";
+function view(url: string, fields: string): Pr & { isDraft: boolean } {
+  try {
+    return JSON.parse(gh(["pr", "view", url, "--json", fields]).out);
+  } catch {
+    return { state: "", isDraft: true }; // gh couldn't say: treat the event as one to wake for
+  }
+}
+
 /** Delete this PR's subscriptions if it has merged or closed. Returns how many went. */
 export function cleanUp(url: string): number {
   const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
@@ -77,7 +130,12 @@ export function cleanUp(url: string): number {
 export function main(argv: string[]): number {
   const url = prUrl(argv[0] ?? "");
   if (!url) {
-    console.error("usage: pr-listen.mts <pr-url> [--timeout <duration>]");
+    console.error("usage: pr-listen.mts <pr-url> [--until checks|merged] [--timeout <duration>]");
+    return 2;
+  }
+  const flags = until(argv.slice(1));
+  if (!flags) {
+    console.error("usage: pr-listen.mts <pr-url> [--until checks|merged] [--timeout <duration>]");
     return 2;
   }
   const state = gh(["pr", "view", url, "--json", "state", "-q", ".state"]).out;
@@ -86,25 +144,32 @@ export function main(argv: string[]): number {
     console.log(`${url} is already ${state.toLowerCase()}: nothing to listen for. Read it and act.`);
     return 0;
   }
-  const rest = argv.slice(1);
+  const { rest } = flags;
+  const fields = flags.until === "event" ? "state,isDraft" : VIEW;
+  // What --until waits for may already be so: events from before the listen starts are never delivered.
+  if (flags.until !== "event") {
+    const pr = view(url, fields);
+    if (pr.state === "OPEN" && !again(flags.until, pr)) {
+      console.log(ending(url, pr));
+      return 0;
+    }
+  }
   let listen;
+  let last: (Pr & { isDraft: boolean }) | undefined;
   for (;;) {
     listen = spawnSync("gh", ["event", "listen", "--resource", url, "--event", EVENTS, ...rest], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "inherit"],
     });
     if (listen.status !== 0) break;
-    const now = gh(["pr", "view", url, "--json", "state,isDraft"]);
-    let pr = { state: "", isDraft: true };
-    try {
-      pr = JSON.parse(now.out);
-    } catch {
-      // gh couldn't say: treat the event as one to wake for
-    }
-    if (!onlyReady(listen.stdout ?? "", pr)) break;
+    const pr = view(url, fields);
+    last = pr;
+    if (again(flags.until, pr)) continue;
+    if (flags.until !== "event" || !onlyReady(listen.stdout ?? "", pr)) break;
     console.log(`${url} was marked ready for review: nothing to act on, listening again`);
   }
   process.stdout.write(listen.stdout ?? "");
+  if (flags.until !== "event" && listen.status === 0 && last?.state === "OPEN") console.log(ending(url, last));
   const gone = cleanUp(url);
   if (gone > 0) console.log(`${url} is done: deleted its ${gone} event subscription(s)`);
   return listen.status ?? 1;
