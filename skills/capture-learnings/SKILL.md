@@ -16,6 +16,8 @@ Three rules, in order of importance:
    says yes to that item.
 2. **Every change goes to its source.** Edit the file in the repo that owns it, via a PR. Never edit an installed
    copy (`.claude/skills/…`, `~/.agents/skills/…`); it gets overwritten on the next install.
+   A hook refuses the edit and names the source: `scripts/installed-copy-hook.mts` (wiring at the end of this
+   file).
 3. **Everything carries its source in its content.** Each skill or doc says where its source lives, and each
    added lesson cites where it was learned.
 
@@ -100,3 +102,20 @@ welcome; re-show the edit if it changed materially.
 
 Report the PR links, issue links for anything deferred, and which proposals were declined, so they aren't
 proposed again in the same session.
+
+## The hook for rule 2
+
+`scripts/installed-copy-hook.mts` is a PreToolUse hook. It refuses an Edit or Write, or a shell redirect, `tee` or
+`sed -i`, whose target is under `.claude/skills/` or `.agents/skills/` and is ignored by git or in no repo (the
+user-level folder). A skill a repo tracks under `.claude/skills/` is a source and passes. *(Source: a read of the
+shared skills found this rule had nothing behind it; stale installed copies had already misled a session,
+2026-12-26.)* Each repo wires it in its committed `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Edit|Write|Bash", "hooks": [{ "type": "command", "timeout": 10,
+      "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/capture-learnings/scripts/installed-copy-hook.mts\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/capture-learnings/scripts/installed-copy-hook.mts\"; [ -f \"$f\" ] && node \"$f\" || true" }] }]
+  }
+}
+```
