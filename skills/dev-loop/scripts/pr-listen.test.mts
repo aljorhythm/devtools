@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { done, EVENTS, prUrl, subscriptionsOn } from "./pr-listen.mts";
+import { done, EVENTS, onlyReady, prUrl, subscriptionsOn } from "./pr-listen.mts";
 
 test("subscriptionsOn picks this PR's subscriptions only", () => {
   const subs = [
@@ -81,4 +81,51 @@ test("an open PR: listens", () => {
   const r = run("OPEN");
   assert.equal(r.status, 0);
   assert.match(r.calls, /event listen --resource https:\/\/github\.com\/o\/r\/pull\/7 /);
+});
+
+const event = (type: string) => `Listening for events.\n{"specversion":"1.0","type":"${type}","subject":"pulls/7"}\nExited after the first event.`;
+const STATE = "com.github.pull_request.state.changed.v1";
+const CHECKS = "com.github.pull_request.check_suite.status.changed.v1";
+
+test("onlyReady: a state change that leaves the PR open and not a draft", () => {
+  assert.equal(onlyReady(event(STATE), { state: "OPEN", isDraft: false }), true);
+  assert.equal(onlyReady(event(STATE), { state: "MERGED", isDraft: false }), false);
+  assert.equal(onlyReady(event(STATE), { state: "CLOSED", isDraft: false }), false);
+  assert.equal(onlyReady(event(STATE), { state: "OPEN", isDraft: true }), false); // back to draft
+  assert.equal(onlyReady(event(CHECKS), { state: "OPEN", isDraft: false }), false);
+  assert.equal(onlyReady("Listening for events.", { state: "OPEN", isDraft: false }), false);
+  assert.equal(onlyReady("{not json", { state: "OPEN", isDraft: false }), false);
+});
+
+// A stand-in gh: each `event listen` prints the next line of EVENTS_FILE; `pr view` answers open and ready until
+// the checks event has been delivered.
+test("marked ready, then checks done: listens twice and exits on the second", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pr-listen-ready-"));
+  const calls = join(dir, "calls");
+  writeFileSync(join(dir, "events"), `{"type":"${STATE}"}\n{"type":"${CHECKS}"}\n`);
+  writeFileSync(
+    join(dir, "gh"),
+    `#!/usr/bin/env bash
+echo "$*" >> "${calls}"
+case "$1 $2" in
+"event listen") n=$(grep -c "^event listen" "${calls}"); sed -n "\${n}p" "${join(dir, "events")}" ;;
+"pr view") case "$*" in *isDraft*) echo '{"state":"OPEN","isDraft":false}' ;; *) echo OPEN ;; esac ;;
+"event subscription") echo "[]" ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  try {
+    const script = fileURLToPath(new URL("./pr-listen.mts", import.meta.url));
+    const r = spawnSync(process.execPath, [script, "https://github.com/o/r/pull/7"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(calls, "utf8").match(/^event listen/gm)?.length, 2);
+    assert.match(r.stdout, /marked ready for review: nothing to act on, listening again/);
+    assert.match(r.stdout, /check_suite\.status\.changed/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
