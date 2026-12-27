@@ -49,7 +49,7 @@ export function relativeLinks(text: string): string[] {
     }
     kept.push(line);
   }
-  const links = [...kept.join("\n").matchAll(/\]\(([^) \n]+)/g)].map((m) => m[1]);
+  const links = [...kept.join("\n").matchAll(/\]\(([^) \n]+)/g)].map((m) => m[1] ?? "");
   return links.filter((l) => !/^(https?:|mailto:|#)/.test(l));
 }
 
@@ -71,7 +71,7 @@ export function mermaidProblems(text: string): string[] {
 
 export function check(
   files: string[],
-  exists = existsSync,
+  exists: (path: string) => boolean = existsSync,
   isFile = (f: string) => existsSync(f) && statSync(f).isFile(),
   read = (f: string) => readFileSync(f, "utf8"),
 ) {
@@ -84,7 +84,7 @@ export function check(
     if (f.startsWith("todo/") && f !== "todo/README.md") for (const m of workItemProblems(text)) errors.push({ file: f, message: m });
     for (const m of mermaidProblems(text)) errors.push({ file: f, message: m });
     for (const link of relativeLinks(text)) {
-      const target = link.split("#")[0].split("?")[0];
+      const target = (link.split("#")[0] ?? "").split("?")[0];
       if (target && !exists(join(dirname(f), target))) errors.push({ file: f, message: `broken link: ${link}` });
     }
   }

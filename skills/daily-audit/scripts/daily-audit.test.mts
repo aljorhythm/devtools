@@ -100,7 +100,7 @@ test("open and merged PRs: age and checks; a merge with no evidence and a failed
     "  - [#3](https://example.com/pr/3) Slow one: 3d old, checks failing, BEHIND, draft",
     "  - [#4](https://example.com/pr/4) New one: 5h old, checks pass, CLEAN",
   ]);
-  const since = Date.parse(/Merged since (\S+):/.exec(out.stdout)![1]);
+  const since = Date.parse(/Merged since (\S+):/.exec(out.stdout)?.[1] ?? "");
   assert.ok(Math.abs(Date.now() - 72 * 3600_000 - since) < 60_000, "SINCE=3d is 72 hours back");
   assert.deepEqual(from("- **Merged since", 5), [
     "  - [#1](https://example.com/pr/1) Restyle: images 1, says no UI change: no", "    files: src/page.css src/page.ts",
@@ -122,7 +122,7 @@ test("an open PR's checks: a failed commit status and a timed-out or cancelled r
     pr(11, run("IN_PROGRESS", ""), status("FAILURE")),
     pr(12, passed, status("SUCCESS"), run("COMPLETED", "SKIPPED"), run("COMPLETED", "NEUTRAL")), pr(13),
   ]]]));
-  const checks = Object.fromEntries([...out.stdout.matchAll(/pr\/(\d+)\) t: 1h old, checks (\w+),/g)].map((m) => [m[1], m[2]]));
+  const checks = Object.fromEntries([...out.stdout.matchAll(/pr\/(\d+)\) t: 1h old, checks (\w+),/g)].map((m): [string, string] => [m[1] ?? "", m[2] ?? ""]));
   assert.deepEqual(checks, {
     1: "failing", 2: "failing", 3: "failing", 4: "failing", 5: "failing", 6: "failing",
     7: "running", 8: "running", 9: "running", 10: "running", 11: "failing", 12: "pass", 13: "none",

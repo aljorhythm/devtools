@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buckets, collapse, commitTypes, decide, depsDiff, envNames, installCommand, list, shadowed, skillsDiff, type State } from "./sync-trunk.mts";
+import { buckets, collapse, commitTypes, decide, depsDiff, envNames, installCommand, list, shadowed, skillsDiff, type Move, type State } from "./sync-trunk.mts";
 
 test("list caps and counts the rest", () => {
   assert.equal(list(["a", "b", "c"], 2), "a, b, +1 more");
@@ -56,16 +56,18 @@ const s = (over: Partial<State>): State => ({
   trunk: "main", branch: "main", head: "h", tip: "t", base: "h", dirty: 0, headOnTip: true, pr: "", trunkInOtherWorktree: false, ...over,
 });
 
+const why = (m: Move) => ("why" in m ? m.why : "");
+
 test("decide: never moves with uncommitted changes or local commits, never rebases", () => {
   assert.deepEqual(decide(s({ head: "t", base: "t" })), { kind: "current" });
   assert.deepEqual(decide(s({})), { kind: "ff" });
   assert.equal(decide(s({ dirty: 2 })).kind, "skip");
-  assert.match((decide(s({ headOnTip: false })) as { why: string }).why, /local commits/);
-  assert.match((decide(s({ branch: "" })) as { why: string }).why, /detached/);
+  assert.match(why(decide(s({ headOnTip: false }))), /local commits/);
+  assert.match(why(decide(s({ branch: "" }))), /detached/);
   assert.deepEqual(decide(s({ branch: "feat/x", pr: "MERGED #12" })), { kind: "leave", detached: false, why: "PR #12 merged" });
   assert.deepEqual(decide(s({ branch: "feat/x", pr: "CLOSED #3", trunkInOtherWorktree: true })), { kind: "leave", detached: true, why: "PR #3 closed" });
-  assert.match((decide(s({ branch: "feat/x", pr: "OPEN #4" })) as { why: string }).why, /PR #4 open/);
-  assert.match((decide(s({ branch: "feat/x" })) as { why: string }).why, /on feat\/x\)/);
+  assert.match(why(decide(s({ branch: "feat/x", pr: "OPEN #4" }))), /PR #4 open/);
+  assert.match(why(decide(s({ branch: "feat/x" }))), /on feat\/x\)/);
 });
 
 test("installCommand prefers the app's own install", () => {

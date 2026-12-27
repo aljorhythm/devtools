@@ -46,6 +46,19 @@ function gh(args: string[]): { status: number; out: string } {
   return { status: r.status ?? 1, out: (r.stdout ?? "").trim() };
 }
 
+/** A field of parsed JSON; undefined when the value has none. */
+const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+
+/** What `gh event subscription list --json id,resourceUrl` printed, as subscriptions. */
+function subscriptions(out: string): { id: string; resourceUrl: string }[] {
+  const list: unknown = JSON.parse(out || "[]");
+  if (!Array.isArray(list)) throw new TypeError("gh event subscription list printed no list");
+  return list.flatMap((s: unknown) => {
+    const id = field(s, "id"), resourceUrl = field(s, "resourceUrl");
+    return typeof id === "string" && typeof resourceUrl === "string" ? [{ id, resourceUrl }] : [];
+  });
+}
+
 /** Merged or closed: no more events will come. */
 export function done(state: string): boolean {
   return state === "MERGED" || state === "CLOSED";
@@ -58,9 +71,9 @@ export function done(state: string): boolean {
 export function onlyReady(listened: string, pr: { state: string; isDraft: boolean }): boolean {
   const last = listened.split("\n").filter((l) => l.startsWith("{")).at(-1);
   if (!last) return false;
-  let type = "";
+  let type: unknown = "";
   try {
-    type = JSON.parse(last).type ?? "";
+    type = field(JSON.parse(last), "type") ?? "";
   } catch {
     return false;
   }
@@ -111,9 +124,26 @@ function ending(url: string, pr: Pr): string {
 }
 
 const VIEW = "state,isDraft,mergeable,reviewDecision,statusCheckRollup";
+/** One entry of statusCheckRollup, as `gh pr view --json` printed it. */
+function check(json: unknown): Check {
+  const c: Check = {};
+  for (const key of ["name", "context", "status", "conclusion", "state"] as const) {
+    const v = field(json, key);
+    if (typeof v === "string") c[key] = v;
+  }
+  return c;
+}
 function view(url: string, fields: string): Pr & { isDraft: boolean } {
   try {
-    return JSON.parse(gh(["pr", "view", url, "--json", fields]).out);
+    const json: unknown = JSON.parse(gh(["pr", "view", url, "--json", fields]).out);
+    const state = field(json, "state"), checks = field(json, "statusCheckRollup");
+    const pr: Pr & { isDraft: boolean } = { state: typeof state === "string" ? state : "", isDraft: field(json, "isDraft") !== false };
+    for (const key of ["mergeable", "reviewDecision"] as const) {
+      const v = field(json, key);
+      if (typeof v === "string") pr[key] = v;
+    }
+    if (Array.isArray(checks)) pr.statusCheckRollup = checks.map(check);
+    return pr;
   } catch {
     return { state: "", isDraft: true }; // gh couldn't say: treat the event as one to wake for
   }
@@ -125,11 +155,11 @@ export function cleanUp(url: string): number {
   if (!done(state)) return 0;
   const list = gh(["event", "subscription", "list", "-L", "1000", "--json", "id,resourceUrl"]);
   if (list.status !== 0) return 0;
-  const ids = subscriptionsOn(JSON.parse(list.out || "[]"), url);
+  const ids = subscriptionsOn(subscriptions(list.out), url);
   // `delete` can say "not found" for one it did delete, so count by listing again.
   for (const id of ids) gh(["event", "subscription", "delete", id]);
   const after = gh(["event", "subscription", "list", "-L", "1000", "--json", "id,resourceUrl"]);
-  return ids.length - subscriptionsOn(JSON.parse(after.out || "[]"), url).length;
+  return ids.length - subscriptionsOn(subscriptions(after.out), url).length;
 }
 
 export function main(argv: string[]): number {

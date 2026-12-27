@@ -33,12 +33,13 @@ function upload(args: string[], env: Record<string, string> = {}) {
 const unsigned = { CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_UPLOAD_PRESET: "evidence" };
 
 test("refuses, before any upload: no file, a missing file, no cloud name, no credentials", () => {
-  for (const [args, env, message] of [
+  const cases: [string[], Record<string, string>, RegExp][] = [
     [[], unsigned, /^Usage: .*upload-evidence\.sh <file> \[caption\] \[folder\]\n$/],
     [[join(tmp, "nope.png")], unsigned, /^Error: file not found: .*nope\.png\n$/],
     [[shot], {}, /^Error: set CLOUDINARY_CLOUD_NAME in the env\.\n$/],
     [[shot], { CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_API_KEY: "key" }, /^Error: set CLOUDINARY_UPLOAD_PRESET \(unsigned\) OR CLOUDINARY_API_KEY \+ CLOUDINARY_API_SECRET \(signed\)\.\n$/],
-  ] as [string[], Record<string, string>, RegExp][]) {
+  ];
+  for (const [args, env, message] of cases) {
     const out = upload(args, env);
     assert.equal(out.status, 1);
     assert.equal(out.stdout, "");
@@ -52,22 +53,22 @@ test("unsigned: uploads with the preset, checks the URL is public, prints one Ma
   assert.equal(out.status, 0, out.stderr);
   assert.equal(out.stdout, `![Lobby hub](${URL})\n`);
   assert.equal(out.sent.length, 2);
-  assert.match(out.sent[0], new RegExp(` https://api\\.cloudinary\\.com/v1_1/demo/auto/upload -F file=@${shot} -F folder=pr-evidence -F upload_preset=evidence$`));
-  assert.ok(out.sent[1].endsWith(` ${URL}`));
+  assert.match(out.sent[0] ?? "", new RegExp(` https://api\\.cloudinary\\.com/v1_1/demo/auto/upload -F file=@${shot} -F folder=pr-evidence -F upload_preset=evidence$`));
+  assert.ok(out.sent[1]?.endsWith(` ${URL}`));
   assert.equal(upload([shot], unsigned).stdout, `![screenshot](${URL})\n`); // the default caption
 });
 
 test("signed: sends the key and a signature of folder and timestamp, never the secret", () => {
   const out = upload([shot, "Lobby", "shots"], { CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_API_KEY: "key123", CLOUDINARY_API_SECRET: "s3cret", EVIDENCE_FOLDER: "ignored" });
   assert.equal(out.stdout, `![Lobby](${URL})\n`);
-  const [, timestamp, signature] = / -F folder=shots -F timestamp=(\d+) -F api_key=key123 -F signature=([0-9a-f]{40})$/.exec(out.sent[0]) ?? [];
+  const [, timestamp, signature] = / -F folder=shots -F timestamp=(\d+) -F api_key=key123 -F signature=([0-9a-f]{40})$/.exec(out.sent[0] ?? "") ?? [];
   assert.equal(signature, createHash("sha1").update(`folder=shots&timestamp=${timestamp}s3cret`).digest("hex"));
   assert.doesNotMatch(out.sent.join("\n"), /s3cret/);
 });
 
 test("the folder: the third argument, else EVIDENCE_FOLDER, else pr-evidence", () => {
-  assert.match(upload([shot, "x"], { ...unsigned, EVIDENCE_FOLDER: "from-env" }).sent[0], / -F folder=from-env /);
-  assert.match(upload([shot, "x", "from-arg"], { ...unsigned, EVIDENCE_FOLDER: "from-env" }).sent[0], / -F folder=from-arg /);
+  assert.match(upload([shot, "x"], { ...unsigned, EVIDENCE_FOLDER: "from-env" }).sent[0] ?? "", / -F folder=from-env /);
+  assert.match(upload([shot, "x", "from-arg"], { ...unsigned, EVIDENCE_FOLDER: "from-env" }).sent[0] ?? "", / -F folder=from-arg /);
 });
 
 test("an upload that fails, or answers without a URL: an error and no Markdown", () => {
@@ -82,7 +83,7 @@ test("an upload that fails, or answers without a URL: an error and no Markdown",
 });
 
 test("an asset that isn't a public image: an error naming the URL, and no Markdown", () => {
-  for (const [fetched, said] of [["401 text/html", "HTTP 401, type text/html"], ["200 application/json", "HTTP 200, type application/json"]]) {
+  for (const [fetched, said] of [["401 text/html", "HTTP 401, type text/html"], ["200 application/json", "HTTP 200, type application/json"]] as const) {
     const out = upload([shot], { ...unsigned, FETCHED: fetched });
     assert.equal(out.status, 1);
     assert.equal(out.stdout, "");

@@ -37,7 +37,7 @@ export function refusal(command: string, branch = ""): string | null {
     if (at < 0) continue;
     // skip git's own options (-C <dir>, -c <k=v>) to find the subcommand
     let i = at + 1;
-    while (i < words.length && words[i].startsWith("-")) i += words[i] === "-C" || words[i] === "-c" ? 2 : 1;
+    while (i < words.length && words[i]?.startsWith("-")) i += words[i] === "-C" || words[i] === "-c" ? 2 : 1;
     const sub = words[i];
     const args = words.slice(i + 1);
     const elsewhere = words.slice(at + 1, i).includes("-C");
@@ -45,7 +45,7 @@ export function refusal(command: string, branch = ""): string | null {
       if (args.some((a) => a === "--force" || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a)))
         return "git push --force overwrites whatever is on the remote. Use --force-with-lease (in a shallow clone: --force-with-lease=<branch>:<sha from git ls-remote>).";
       const refs = args.filter((a) => !a.startsWith("-")).slice(1); // after the remote
-      const target = refs.map((r) => r.split(":").at(-1)!.replace(/^refs\/heads\//, "")).find((r) => TRUNKS.includes(r));
+      const target = refs.map((r) => (r.split(":").at(-1) ?? r).replace(/^refs\/heads\//, "")).find((r) => TRUNKS.includes(r));
       if (target) return `That pushes to ${target}. Work goes on a branch and lands through a PR.`;
       if (refs.length === 0 && !elsewhere && TRUNKS.includes(branch) && !/(^|\s)cd\s/.test(code(command)))
         return `That pushes ${branch}. Work goes on a branch and lands through a PR.`;
@@ -56,18 +56,26 @@ export function refusal(command: string, branch = ""): string | null {
   return null;
 }
 
+/** A field of parsed JSON; undefined when the value has none. */
+const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+/** The field when it is a string. */
+const text = (o: unknown, key: string): string | undefined => {
+  const v = field(o, key);
+  return typeof v === "string" ? v : undefined;
+};
+
 export function main(stdin: string): string {
-  let input: { tool_input?: { command?: string }; cwd?: string } = {};
+  let input: unknown;
   try {
     input = JSON.parse(stdin);
   } catch {
     return "";
   }
-  const command = input.tool_input?.command ?? "";
+  const command = text(field(input, "tool_input"), "command") ?? "";
   if (!/\bgit\b/.test(command)) return "";
   let branch = "";
   try {
-    branch = execFileSync("git", ["-C", input.cwd || ".", "branch", "--show-current"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    branch = execFileSync("git", ["-C", text(input, "cwd") || ".", "branch", "--show-current"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     // not a repo: only the rules that need no branch apply
   }

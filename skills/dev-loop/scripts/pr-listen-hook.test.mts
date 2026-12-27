@@ -22,6 +22,21 @@ const withListener = (command: string, listening: string) => {
   }
 };
 const afterBash = (command: string) => withListener(command, ""); // no listener running
+// A hook's JSON answer, each field a string ("" when it isn't there).
+const answer = (out: string) => {
+  const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+  const text = (o: unknown, key: string) => {
+    const v = field(o, key);
+    return typeof v === "string" ? v : "";
+  };
+  const json: unknown = JSON.parse(out);
+  const hook = field(json, "hookSpecificOutput");
+  return {
+    hookSpecificOutput: { hookEventName: text(hook, "hookEventName"), additionalContext: text(hook, "additionalContext") },
+    decision: text(json, "decision"),
+    reason: text(json, "reason"),
+  };
+};
 
 test("sleep, then a look at a PR's checks: says to listen instead", () => {
   for (const command of [
@@ -29,7 +44,7 @@ test("sleep, then a look at a PR's checks: says to listen instead", () => {
     "sleep 60 && gh pr checks 12",
     "for i in 1 2 3; do gh api repos/o/r/pulls/3 --jq .mergeable_state; sleep 30; done",
   ]) {
-    const out = JSON.parse(afterBash(command));
+    const out = answer(afterBash(command));
     assert.equal(out.hookSpecificOutput.hookEventName, "PostToolUse");
     assert.match(out.hookSpecificOutput.additionalContext, /polling/);
     assert.match(out.hookSpecificOutput.additionalContext, /pr-listen\.mts/);
@@ -46,7 +61,7 @@ test("sleep, then a look at workflow runs: says to watch the run instead", () =>
     "git branch -D feat/x; sleep 240; gh run list --branch main --limit 3 --json status,conclusion; curl -s https://app.example/health",
     "sleep 60 && gh api repos/o/r/actions/runs?branch=main --jq '.workflow_runs[0].status'",
   ]) {
-    const out = JSON.parse(afterBash(command));
+    const out = answer(afterBash(command));
     assert.match(out.hookSpecificOutput.additionalContext, /polling/);
     assert.match(out.hookSpecificOutput.additionalContext, /gh run watch <id> --exit-status/);
   }
@@ -54,7 +69,7 @@ test("sleep, then a look at workflow runs: says to watch the run instead", () =>
 });
 
 test("watching a PR's checks: says to listen instead", () => {
-  const out = JSON.parse(afterBash("cd /work/app && gh pr checks 318 --watch --interval 20 2>&1 | tail -5; curl -s https://app.example/health"));
+  const out = answer(afterBash("cd /work/app && gh pr checks 318 --watch --interval 20 2>&1 | tail -5; curl -s https://app.example/health"));
   assert.match(out.hookSpecificOutput.additionalContext, /watched a PR's checks/);
   assert.match(out.hookSpecificOutput.additionalContext, /pr-listen\.mts/);
   assert.equal(afterBash("gh run watch 123 --exit-status"), ""); // a run with no PR has no events to listen to
@@ -63,7 +78,7 @@ test("watching a PR's checks: says to listen instead", () => {
 const look = "cd /work/app && app-check > check.log 2>&1; gh api repos/o/r/commits/abc1234/check-runs --jq '.check_runs[].conclusion'";
 
 test("a look at a PR's checks while its repo has a listener: says to wait for it", () => {
-  const out = JSON.parse(withListener(look, "gh event listen --resource https://github.com/o/r/pull/7 --event x"));
+  const out = answer(withListener(look, "gh event listen --resource https://github.com/o/r/pull/7 --event x"));
   assert.match(out.hookSpecificOutput.additionalContext, /listener is running for a PR in o\/r/);
 });
 
@@ -80,23 +95,23 @@ const checkout = () => {
     assert.equal(run.status, 0, run.stderr);
     return run.stdout.trim();
   };
-  const [origin, work, other, bin] = ["origin.git", "work", "other", "bin"].map((d) => join(root, d));
-  spawnSync("git", ["init", "-q", "--bare", "-b", "main", origin!]);
-  spawnSync("git", ["clone", "-q", origin!, other!]);
-  git(other!, "commit", "-q", "--allow-empty", "-m", "first");
-  git(other!, "push", "-q", "origin", "HEAD:main");
-  spawnSync("git", ["clone", "-q", origin!, work!]);
-  spawnSync("mkdir", [bin!]);
-  writeFileSync(join(bin!, "gh"), `#!/usr/bin/env bash\necho "\${PRS:-[]}"\n`, { mode: 0o755 });
-  writeFileSync(join(bin!, "pgrep"), `#!/usr/bin/env bash\n[ -n "$LISTENING" ] && grep -qE -- "\${@: -1}" <<<"$LISTENING"\n`, { mode: 0o755 });
+  const origin = join(root, "origin.git"), work = join(root, "work"), other = join(root, "other"), bin = join(root, "bin");
+  spawnSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
+  spawnSync("git", ["clone", "-q", origin, other]);
+  git(other, "commit", "-q", "--allow-empty", "-m", "first");
+  git(other, "push", "-q", "origin", "HEAD:main");
+  spawnSync("git", ["clone", "-q", origin, work]);
+  spawnSync("mkdir", [bin]);
+  writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\necho "\${PRS:-[]}"\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "pgrep"), `#!/usr/bin/env bash\n[ -n "$LISTENING" ] && grep -qE -- "\${@: -1}" <<<"$LISTENING"\n`, { mode: 0o755 });
   return {
-    work: work!,
+    work: work,
     /** Someone else's commit lands on trunk. */
     lands: (message: string) => {
-      git(other!, "commit", "-q", "--allow-empty", "-m", message);
-      git(other!, "push", "-q", "origin", "HEAD:main");
+      git(other, "commit", "-q", "--allow-empty", "-m", message);
+      git(other, "push", "-q", "origin", "HEAD:main");
     },
-    git: (...args: string[]) => git(work!, ...args),
+    git: (...args: string[]) => git(work, ...args),
     stop: (env: Record<string, string> = {}, input: object = {}) =>
       spawnSync("bash", [hook, "stop"], { input: JSON.stringify({ cwd: work, ...input }), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LISTENING: "", ...env } }).stdout,
     done: () => rmSync(root, { recursive: true }),
@@ -110,7 +125,7 @@ test("stopping when trunk has moved since the session last looked: says to sync,
     assert.equal(at.stop(), "");
     at.lands("feat: someone else's");
     at.lands("fix: and another");
-    const out = JSON.parse(at.stop());
+    const out = answer(at.stop());
     assert.equal(out.decision, "block");
     assert.match(out.reason, /2 new commits on origin\/main/);
     assert.match(out.reason, /sync-trunk\.mts/);
@@ -136,7 +151,7 @@ test("the idle step names this checkout's open PRs, and which need a rebase", ()
     const LISTENING = "gh event listen --resource https://github.com/o/r/pull/7 --event x";
     assert.equal(at.stop({ PRS, LISTENING }), "");
     at.lands("feat: someone else's");
-    const { reason } = JSON.parse(at.stop({ PRS, LISTENING }));
+    const { reason } = answer(at.stop({ PRS, LISTENING }));
     assert.match(reason, /1 new commit on origin\/main/);
     assert.match(reason, /https:\/\/github\.com\/o\/r\/pull\/7 \(conflicts: rebase it\)/);
     assert.doesNotMatch(reason, /pull\/8/); // another session's branch
@@ -153,9 +168,9 @@ test("a PR without a listener comes first, and a stop already asked about passes
     const PRS = JSON.stringify([{ url: "https://github.com/o/r/pull/7", headRefName: "feat/x", mergeStateStatus: "CLEAN" }]);
     assert.equal(at.stop(), "");
     at.lands("feat: someone else's");
-    assert.match(JSON.parse(at.stop({ PRS })).reason, /Open PRs without a listener/);
+    assert.match(answer(at.stop({ PRS })).reason, /Open PRs without a listener/);
     assert.equal(at.stop({ PRS }, { stop_hook_active: true }), "");
-    assert.match(JSON.parse(at.stop()).reason, /1 new commit/); // the move is still to be told
+    assert.match(answer(at.stop()).reason, /1 new commit/); // the move is still to be told
   } finally {
     at.done();
   }

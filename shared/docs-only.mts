@@ -30,8 +30,8 @@ export function pushedShas(stdin: string): string[] {
   return stdin
     .split("\n")
     .map((l) => l.trim().split(/\s+/))
-    .filter((p) => p.length === 4 && !ZERO.test(p[1]))
-    .map((p) => p[1]);
+    .filter((p) => p.length === 4 && !ZERO.test(p[1] ?? ""))
+    .map((p) => p[1] ?? "");
 }
 
 /** The files changed since each sha's merge base with base; undefined when git can't say. */

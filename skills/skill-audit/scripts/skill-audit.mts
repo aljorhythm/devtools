@@ -34,13 +34,13 @@ export function standingInstructions(text: string): { line: number; text: string
 
 /** Paths under scripts/ that the text names. */
 export function scriptsNamed(text: string): string[] {
-  return [...new Set([...text.matchAll(/scripts\/([A-Za-z0-9._-]+\.(?:sh|mts|ts|mjs|js|py))/g)].map((m) => m[1]!))].sort();
+  return [...new Set([...text.matchAll(/scripts\/([A-Za-z0-9._-]+\.(?:sh|mts|ts|mjs|js|py))/g)].map((m) => m[1] ?? ""))].sort();
 }
 
 /** Other skills the text names: a link into ../<name>/ or skills/<name>/, or `<name>` in backticks where <name> is a known skill. */
 export function skillsNamed(text: string, known: string[], self: string): string[] {
-  const linked = [...text.matchAll(/(?:\.\.|skills)\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g)].map((m) => m[1]!);
-  const ticked = [...text.matchAll(/`([a-z0-9][a-z0-9-]*)`/g)].map((m) => m[1]!).filter((name) => known.includes(name));
+  const linked = [...text.matchAll(/(?:\.\.|skills)\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g)].map((m) => m[1] ?? "");
+  const ticked = [...text.matchAll(/`([a-z0-9][a-z0-9-]*)`/g)].map((m) => m[1] ?? "").filter((name) => known.includes(name));
   return [...new Set([...linked, ...ticked])].filter((name) => name !== self).sort();
 }
 
@@ -71,7 +71,7 @@ export function report(skill: Skill, known: string[], elsewhere: string[] = []):
   if (missing.length) out.push(`- **Names a script that isn't there:** ${missing.join(", ")}`);
   if (unnamed.length) out.push(`- **Has a script it never names:** ${unnamed.join(", ")}`);
   const others = skillsNamed(text, known, name);
-  const gone = [...text.matchAll(/(?:\.\.|skills)\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g)].map((m) => m[1]!).filter((n) => !known.includes(n));
+  const gone = [...text.matchAll(/(?:\.\.|skills)\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g)].map((m) => m[1] ?? "").filter((n) => !known.includes(n));
   if (others.length) out.push(`- **Names other skills:** ${others.filter((n) => known.includes(n)).join(", ") || "none here"}`);
   if (gone.length) out.push(`- **Links a skill that isn't here:** ${[...new Set(gone)].sort().join(", ")}`);
   const tells = standingInstructions(text);

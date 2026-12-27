@@ -36,7 +36,7 @@ function checkPrs(args: string[], prs: Pr[], baseFailing: string[] = []) {
   const routes: unknown[] = prs.flatMap((p) => [
     [`^pr view ${p.number} --repo o/r --json state$`, { state: p.state ?? "OPEN" }],
     p.broken ? [`^pr view ${p.number} `, "could not resolve to a PullRequest", 1] : [`^pr view ${p.number} --repo o/r --json number,`, p],
-    [`compare/h${p.number}\\.\\.\\.main`, { ahead_by: p.behind ?? 0, files: ((p.baseFiles ?? []) as string[]).map((filename) => ({ filename })) }],
+    [`compare/h${p.number}\\.\\.\\.main`, { ahead_by: p.behind ?? 0, files: (Array.isArray(p.baseFiles) ? p.baseFiles : []).map((filename: unknown) => ({ filename })) }],
   ]);
   routes.push(["^pr list --repo o/r --state open", open.map(({ number }) => ({ number }))]);
   routes.push(["^search prs --author @me --state open", open.map(({ number }) => ({ number, repository: { nameWithOwner: "o/r" } }))]);

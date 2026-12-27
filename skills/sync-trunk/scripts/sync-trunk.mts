@@ -17,6 +17,9 @@ import { fileURLToPath } from "node:url";
 
 // ---- pure helpers (tested) ----
 
+/** A field of parsed JSON; undefined when the value has none. */
+const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+
 /**
  * Skills the repo pins that also have a copy in the user's own skills folder with different text: typing /<name>
  * can load that old copy instead of the repo's. `read` gives a file's text, or null when there's none.
@@ -24,7 +27,7 @@ import { fileURLToPath } from "node:url";
 export function shadowed(lockText: string, repoSkills: string, userSkills: string, read: (path: string) => string | null): string[] {
   let names: string[];
   try {
-    names = Object.keys((JSON.parse(lockText) as { skills?: Record<string, unknown> }).skills ?? {});
+    names = Object.keys(field(JSON.parse(lockText), "skills") ?? {});
   } catch {
     return [];
   }
@@ -64,18 +67,20 @@ export function buckets(path: string): Bucket[] {
   return out;
 }
 
-type Pkg = Record<string, Record<string, string> | undefined>;
 const major = (v: string) => /(\d+)/.exec(v)?.[1] ?? "?";
 
 /** Packages added, removed and changed between two package.json texts, with major bumps marked. */
 export function depsDiff(oldText: string, newText: string, file: string): string[] {
   const deps = (text: string) => {
+    const all: Record<string, string> = {};
     try {
-      const p = JSON.parse(text) as Pkg;
-      return { ...p.peerDependencies, ...p.optionalDependencies, ...p.devDependencies, ...p.dependencies };
+      const p: unknown = JSON.parse(text);
+      for (const group of [field(p, "peerDependencies"), field(p, "optionalDependencies"), field(p, "devDependencies"), field(p, "dependencies")])
+        for (const name of Object.keys(group ?? {})) all[name] = String(field(group, name));
     } catch {
-      return {} as Record<string, string>;
+      return {};
     }
+    return all;
   };
   const o = deps(oldText), n = deps(newText);
   const where = file === "package.json" ? "" : ` (${file})`;
@@ -85,28 +90,28 @@ export function depsDiff(oldText: string, newText: string, file: string): string
     ...names(o).filter((k) => !(k in n)).map((k) => `- ${k}`),
     ...names(n)
       .filter((k) => k in o && o[k] !== n[k])
-      .map((k) => `${k} ${o[k]} → ${n[k]}${major(o[k]) !== major(n[k]) ? " (major)" : ""}`),
+      .map((k) => `${k} ${o[k]} → ${n[k]}${major(o[k] ?? "") !== major(n[k] ?? "") ? " (major)" : ""}`),
   ].map((line) => line + where);
 }
 
-type Lock = { skills?: Record<string, { computedHash?: string } & Record<string, unknown>> };
-
 /** Skills added, removed, updated (content changed) and pin-only moves, between two skills-lock.json texts. */
 export function skillsDiff(oldText: string, newText: string): string {
-  const skills = (text: string) => {
+  const skills = (text: string): Record<string, unknown> => {
     try {
-      return (JSON.parse(text) as Lock).skills ?? {};
+      const all = field(JSON.parse(text), "skills") ?? {};
+      return Object.fromEntries(Object.keys(all).map((name): [string, unknown] => [name, field(all, name)]));
     } catch {
       return {};
     }
   };
+  const hash = (skill: unknown) => field(skill, "computedHash");
   const o = skills(oldText), n = skills(newText);
   const both = Object.keys(n).filter((k) => k in o).sort();
   const parts: [string, string[]][] = [
     ["added", Object.keys(n).filter((k) => !(k in o)).sort()],
     ["removed", Object.keys(o).filter((k) => !(k in n)).sort()],
-    ["updated", both.filter((k) => o[k].computedHash !== n[k].computedHash)],
-    ["pin moved only", both.filter((k) => o[k].computedHash === n[k].computedHash && JSON.stringify(o[k]) !== JSON.stringify(n[k]))],
+    ["updated", both.filter((k) => hash(o[k]) !== hash(n[k]))],
+    ["pin moved only", both.filter((k) => hash(o[k]) === hash(n[k]) && JSON.stringify(o[k]) !== JSON.stringify(n[k]))],
   ];
   return parts.filter(([, ks]) => ks.length > 0).map(([label, ks]) => `${label} ${ks.join(", ")}`).join("; ");
 }
@@ -168,7 +173,7 @@ export function decide(s: State): Move {
   }
   if (/^(MERGED|CLOSED) /.test(s.pr)) {
     const [state, num] = s.pr.split(" ");
-    return { kind: "leave", detached: s.trunkInOtherWorktree, why: `PR ${num} ${state.toLowerCase()}` };
+    return { kind: "leave", detached: s.trunkInOtherWorktree, why: `PR ${num} ${(state ?? "").toLowerCase()}` };
   }
   return { kind: "skip", why: `not moved (on ${s.branch}${s.pr ? `, PR ${s.pr.split(" ")[1]} open` : ""})` };
 }
@@ -356,7 +361,7 @@ export function main(argv: string[]): number {
   const subs = lines(git(["diff", "--raw", base, tip]))
     .map((l) => l.split(/\s+/))
     .filter((f) => f[0] === ":160000" || f[1] === "160000")
-    .map((f) => `${f[f.length - 1]} ${f[2].slice(0, 7)}→${f[3].slice(0, 7)}`);
+    .map((f) => `${f[f.length - 1]} ${(f[2] ?? "").slice(0, 7)}→${(f[3] ?? "").slice(0, 7)}`);
   if (subs.length) out.push(`- **Submodules moved:** ${list(subs, 10)}`);
 
   const files = lines(git(["diff", "--name-only", base, tip]));

@@ -23,7 +23,7 @@ export function skillOf(path: string): string | null {
 export function writesIn(command: string): string[] {
   const body = command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, "");
   const found: string[] = [];
-  for (const m of body.matchAll(/(?:>>?|\btee\b(?:\s+-a)?)\s*["']?([^\s"'|;&]+)/g)) if (skillOf(m[1])) found.push(m[1]);
+  for (const m of body.matchAll(/(?:>>?|\btee\b(?:\s+-a)?)\s*["']?([^\s"'|;&]+)/g)) if (m[1] !== undefined && skillOf(m[1])) found.push(m[1]);
   for (const part of body.split(/&&|\|\||[;|\n]/)) {
     if (!/\bsed\b[^|;&]*\s-i/.test(part)) continue;
     for (const w of part.trim().split(/\s+/)) {
@@ -42,16 +42,25 @@ function isCopy(path: string): boolean {
   return r.status !== 1; // 0: ignored. 1: in a repo and not ignored. Anything else: no repo here.
 }
 
+/** A field of parsed JSON; undefined when the value has none. */
+const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+/** The field when it is a string. */
+const text = (o: unknown, key: string): string | undefined => {
+  const v = field(o, key);
+  return typeof v === "string" ? v : undefined;
+};
+
 export function main(stdin: string, copy: (path: string) => boolean = isCopy): string {
-  let input: { tool_name?: string; tool_input?: { file_path?: string; notebook_path?: string; command?: string }; cwd?: string } = {};
+  let input: unknown;
   try {
     input = JSON.parse(stdin);
   } catch {
     return "";
   }
-  const cwd = input.cwd || process.cwd();
-  const t = input.tool_input ?? {};
-  const paths = t.command !== undefined ? writesIn(t.command) : [t.file_path ?? t.notebook_path ?? ""];
+  const cwd = text(input, "cwd") || process.cwd();
+  const t = field(input, "tool_input");
+  const command = text(t, "command");
+  const paths = command !== undefined ? writesIn(command) : [text(t, "file_path") ?? text(t, "notebook_path") ?? ""];
   for (const p of paths) {
     const skill = skillOf(p);
     if (!skill) continue;

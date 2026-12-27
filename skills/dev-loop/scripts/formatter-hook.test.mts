@@ -37,12 +37,26 @@ test("a named version, other tools, and text that only mentions one pass", () =>
   assert.equal(refusal("cat > a.md <<'E'\nnpx prettier@latest\nE", absent), null);
 });
 
+// A hook's JSON answer, each field a string ("" when it isn't there).
+const answer = (out: string) => {
+  const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+  const text = (o: unknown, key: string) => {
+    const v = field(o, key);
+    return typeof v === "string" ? v : "";
+  };
+  const json: unknown = JSON.parse(out);
+  const hook = field(json, "hookSpecificOutput");
+  return {
+    hookSpecificOutput: { permissionDecision: text(hook, "permissionDecision"), permissionDecisionReason: text(hook, "permissionDecisionReason") },
+  };
+};
+
 test("as a hook: looks for the tool in the folder the command runs in", () => {
   const dir = mkdtempSync(join(tmpdir(), "formatter-hook-"));
   const hook = fileURLToPath(new URL("./formatter-hook.mts", import.meta.url));
   const run = (command: string) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_input: { command }, cwd: dir }), encoding: "utf8" }).stdout;
   try {
-    const out = JSON.parse(run("npx prettier --write ."));
+    const out = answer(run("npx prettier --write ."));
     assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
     assert.match(out.hookSpecificOutput.permissionDecisionReason, /isn't installed here/);
     mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
