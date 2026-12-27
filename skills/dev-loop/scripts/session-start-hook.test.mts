@@ -23,7 +23,11 @@ const setUp = (npxExit = 0) => {
   const installs = () => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : []);
   return { tmp, repo, start, installs };
 };
-const said = (out: string) => JSON.parse(out).hookSpecificOutput.additionalContext as string;
+const said = (out: string) => {
+  const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+  const context = field(field(JSON.parse(out), "hookSpecificOutput"), "additionalContext");
+  return typeof context === "string" ? context : "";
+};
 
 test("skills never installed from this lock: installs them, then says nothing while the lock is the same", () => {
   const { tmp, repo, start, installs } = setUp();

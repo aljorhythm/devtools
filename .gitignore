@@ -8,3 +8,4 @@
 .zshrc.out
 espanso/match/personal.yml
 local.gitignore_global
+node_modules/

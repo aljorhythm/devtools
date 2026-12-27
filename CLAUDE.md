@@ -26,3 +26,4 @@ Personal dev tools: shell config, setup scripts, per-tool notes and shared agent
 
 - Branch from latest `master`, one Conventional Commits commit per PR, open a PR to `master`; the repo allows rebase merges only.
 - Syntax-check edited shell files (`bash -n` / `zsh -n`) before committing; CI (`Check`) runs the same on every PR.
+- The TypeScript scripts (`shared/`, `skills/*/scripts/`) are type-checked and linted, with strict flags and no type assertions: `pnpm install`, then `pnpm typecheck` and `pnpm lint` before committing; CI runs both. The dev dependencies are for checking only: the scripts still run with nothing installed.

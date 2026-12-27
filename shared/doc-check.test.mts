@@ -29,7 +29,7 @@ test("relative links only, outside code fences and comments, up to a title", () 
 test("a broken link and a bad work item are reported; other files and missing ones are skipped", () => {
   const files: Record<string, string> = { "todo/x.md": "# no frontmatter\n[ok](../README.md) [bad](gone.md#a)", "README.md": "", "todo/README.md": "plain" };
   const exists = (p: string) => p in files || p === "todo/../README.md";
-  const r = check(["todo/x.md", "todo/README.md", "script.sh", "deleted.md"], exists, (f) => f in files, (f) => files[f]);
+  const r = check(["todo/x.md", "todo/README.md", "script.sh", "deleted.md"], exists, (f) => f in files, (f) => files[f] ?? "");
   assert.equal(r.checked, 2);
   assert.deepEqual(r.errors.map((e) => e.message), ["work item must start with --- frontmatter", "broken link: gone.md#a"]);
 });

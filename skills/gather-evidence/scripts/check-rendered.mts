@@ -14,12 +14,12 @@ import { fileURLToPath } from "node:url";
 /** owner/repo and number from a PR URL or owner/repo#number. */
 export function prRef(arg: string): { repo: string; number: string } | null {
   const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(arg) ?? /^([^/\s]+\/[^/#\s]+)#(\d+)$/.exec(arg);
-  return m ? { repo: m[1], number: m[2] } : null;
+  return m && m[1] !== undefined && m[2] !== undefined ? { repo: m[1], number: m[2] } : null;
 }
 
 /** The URLs the rendered description embeds as images or videos, as GitHub serves them. */
 export function sources(html: string): string[] {
-  const found = [...html.matchAll(/<(?:img|video|source)\b[^>]*?\ssrc="([^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
+  const found = [...html.matchAll(/<(?:img|video|source)\b[^>]*?\ssrc="([^"]+)"/g)].map((m) => (m[1] ?? "").replaceAll("&amp;", "&"));
   return [...new Set(found)].filter((u) => /^https:\/\/(camo\.githubusercontent\.com|private-user-images\.githubusercontent\.com|github\.com\/user-attachments)\//.test(u));
 }
 
@@ -53,10 +53,10 @@ export async function main(argv: string[]): Promise<number> {
       await res.body?.cancel();
       v = verdict(res.status === 206 ? 200 : res.status, res.headers.get("content-type") ?? "");
     } catch (e) {
-      v = { ok: false, line: `FAIL ${(e as Error).message}` };
+      v = { ok: false, line: `FAIL ${e instanceof Error ? e.message : String(e)}` };
     }
     if (!v.ok) bad++;
-    console.log(`${v.line}  ${u.split("?")[0].slice(0, 90)}`);
+    console.log(`${v.line}  ${(u.split("?")[0] ?? u).slice(0, 90)}`);
   }
   console.log(`${pr.repo}#${pr.number}: ${urls.length - bad} of ${urls.length} render`);
   return bad === 0 ? 0 : 1;

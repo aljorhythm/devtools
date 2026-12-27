@@ -60,7 +60,7 @@ export type Git = (...args: string[]) => string | undefined;
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
 /** The files changed between the commit production runs and HEAD; none, and why, when that can't be told. */
-export async function sinceLive(live: () => Promise<unknown>, git: Git): Promise<{ files: string[]; why?: string }> {
+export async function sinceLive(live: () => Promise<unknown>, git: Git): Promise<{ files: string[]; why?: string | undefined }> {
   const doubt = (why: string) => ({ files: [], why });
   let body: unknown;
   try {

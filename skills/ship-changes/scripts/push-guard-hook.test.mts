@@ -46,9 +46,22 @@ test("SHIP_GUARD=off lets a command through", () => {
 
 const hook = fileURLToPath(new URL("./push-guard-hook.mts", import.meta.url));
 const run = (command: string) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_input: { command }, cwd: "/" }), encoding: "utf8" });
+// A hook's JSON answer, each field a string ("" when it isn't there).
+const answer = (out: string) => {
+  const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+  const text = (o: unknown, key: string) => {
+    const v = field(o, key);
+    return typeof v === "string" ? v : "";
+  };
+  const json: unknown = JSON.parse(out);
+  const hook = field(json, "hookSpecificOutput");
+  return {
+    hookSpecificOutput: { hookEventName: text(hook, "hookEventName"), permissionDecision: text(hook, "permissionDecision"), permissionDecisionReason: text(hook, "permissionDecisionReason") },
+  };
+};
 
 test("as a hook: a deny answer for a refused command, nothing otherwise", () => {
-  const out = JSON.parse(run("git push --force origin feat/x").stdout);
+  const out = answer(run("git push --force origin feat/x").stdout);
   assert.equal(out.hookSpecificOutput.hookEventName, "PreToolUse");
   assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /force-with-lease/);

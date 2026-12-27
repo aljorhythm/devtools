@@ -35,7 +35,7 @@ export function refusal(command: string, installed: (tool: string) => boolean): 
     const tool = cut > 0 ? spec.slice(0, cut) : spec;
     const version = cut > 0 ? spec.slice(cut + 1) : "";
     if (!TOOLS.includes(tool)) continue;
-    const name = tool.split("/").at(-1)!;
+    const name = tool.split("/").at(-1) ?? tool;
     const pinned = `Use the version this repo pins: its check or format command, or ${runner} ${tool}@<the version in package.json>.`;
     if (version === "latest" || version === "next") return `${spec} runs the newest ${name}, which can format differently from the pinned one CI uses. ${pinned}`;
     if (version) continue;
@@ -45,17 +45,25 @@ export function refusal(command: string, installed: (tool: string) => boolean): 
   return null;
 }
 
+/** A field of parsed JSON; undefined when the value has none. */
+const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+/** The field when it is a string. */
+const text = (o: unknown, key: string): string | undefined => {
+  const v = field(o, key);
+  return typeof v === "string" ? v : undefined;
+};
+
 export function main(stdin: string): string {
-  let input: { tool_input?: { command?: string }; cwd?: string } = {};
+  let input: unknown;
   try {
     input = JSON.parse(stdin);
   } catch {
     return "";
   }
-  const command = input.tool_input?.command ?? "";
+  const command = text(field(input, "tool_input"), "command") ?? "";
   // a command that changes folder runs its formatter somewhere this hook can't see: only the version rules apply
   const moved = /(^|\s)cd\s/.test(code(command));
-  const cwd = input.cwd || process.cwd();
+  const cwd = text(input, "cwd") || process.cwd();
   const why = refusal(command, (tool) => moved || existsSync(join(cwd, "node_modules", ".bin", tool)));
   if (!why) return "";
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `${why} (dev-loop, step 4.)` } });

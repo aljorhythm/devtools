@@ -45,7 +45,7 @@ export function byStatus(items: Item[]): string {
 }
 
 /** What waits on the owner: a Markdown bullet per item with an owner line, now before next before later. */
-export function waiting(items: Item[], { base, app }: { base?: string; app?: string } = {}): string {
+export function waiting(items: Item[], { base, app }: { base?: string | undefined; app?: string | undefined } = {}): string {
   return STATUSES.flatMap((s) => items.filter((i) => i.status === s && i.owner !== undefined))
     .map((i) => `- [${app ? `${app}: ` : ""}${i.name}](${base ? `${base}/` : ""}todo/${i.name}.md ) (${i.status}): ${i.owner}`)
     .join("\n");

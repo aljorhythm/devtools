@@ -7,7 +7,8 @@ import { chromium } from "playwright";
 import { renameSync } from "node:fs";
 
 const [before, after, out = "before-after.webm"] = process.argv.slice(2); // two URLs (or file:// paths) and the video
-const frame = (label, src) =>
+if (before === undefined || after === undefined) throw new Error("usage: node record-before-after.mts <before-url> <after-url> [out.webm]");
+const frame = (label: string, src: string) =>
   `<div><p style="margin:12px 0;text-align:center">${label}</p>
    <iframe src="${src}" style="width:390px;height:664px;border:0;background:#fff"></iframe></div>`;
 const size = { width: 840, height: 730 };
@@ -27,12 +28,13 @@ const counts = await Promise.all(
   frames.map((f) =>
     f.evaluate(
       () =>
-        new Promise((done) => {
+        new Promise<number>((done) => {
           let changes = 0, last = document.body.className;
           const start = performance.now();
           const tick = () => {
             if (document.body.className !== last) { changes++; last = document.body.className; }
-            performance.now() - start < 5000 ? requestAnimationFrame(tick) : done(changes);
+            if (performance.now() - start < 5000) requestAnimationFrame(tick);
+            else done(changes);
           };
           scrollTo({ top: 9999, behavior: "smooth" });
           tick();
@@ -41,6 +43,8 @@ const counts = await Promise.all(
   ),
 );
 await context.close(); // the video is written when the context closes
-renameSync(await page.video().path(), out);
+const recording = page.video();
+if (!recording) throw new Error("no video was recorded");
+renameSync(await recording.path(), out);
 await browser.close();
 console.log(out, JSON.stringify({ before: counts[0], after: counts[1] }));

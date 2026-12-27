@@ -84,7 +84,7 @@ test("behind, with a skill change among the commits: lists both, rebases, keeps 
     `    ${git(work, "rev-parse", "--short", first)} change app.txt`,
     `▸ skills and docs that changed (read before editing: git diff ${old} origin/main -- <file>):`,
   ]);
-  assert.match(lines[4], /^ {5}skills\/x\/SKILL\.md \| 1 \+$/);
+  assert.match(lines[4] ?? "", /^ {5}skills\/x\/SKILL\.md \| 1 \+$/);
   assert.equal(lines.at(-2), "▸ rebased feat onto origin/main");
   assert.equal(git(work, "rev-parse", "HEAD~1"), second);
   assert.equal(git(work, "log", "-1", "--format=%s"), "change feature.txt");

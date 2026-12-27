@@ -25,10 +25,23 @@ test("writesIn finds a redirect, tee and sed -i into an installed skill, not a r
   assert.deepEqual(writesIn("cat > body.md <<'E'\necho x > .claude/skills/x/SKILL.md\nE"), []);
 });
 
+// A hook's JSON answer, each field a string ("" when it isn't there).
+const answer = (out: string) => {
+  const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
+  const text = (o: unknown, key: string) => {
+    const v = field(o, key);
+    return typeof v === "string" ? v : "";
+  };
+  const json: unknown = JSON.parse(out);
+  const hook = field(json, "hookSpecificOutput");
+  return {
+    hookSpecificOutput: { permissionDecision: text(hook, "permissionDecision"), permissionDecisionReason: text(hook, "permissionDecisionReason") },
+  };
+};
 const ask = (input: object, copy = true) => main(JSON.stringify(input), () => copy);
 
 test("an edit to an installed copy is denied, with where the source is", () => {
-  const out = JSON.parse(ask({ tool_name: "Edit", tool_input: { file_path: "/r/.claude/skills/dev-loop/SKILL.md" } }));
+  const out = answer(ask({ tool_name: "Edit", tool_input: { file_path: "/r/.claude/skills/dev-loop/SKILL.md" } }));
   assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /installed copy of the dev-loop skill/);
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /skills-lock\.json/);

@@ -1,12 +1,17 @@
 name: CI
 
 # Every tracked shell script parses: zsh -n for zsh scripts, bash -n for the rest; the files apps copy from shared/
-# pass their tests.
+# pass their tests; the TypeScript scripts are type-checked and linted.
 
 on:
   pull_request:
   push:
     branches: [master]
+
+# A PR's newer push cancels its older run; the default branch's runs go one at a time.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -25,8 +30,12 @@ jobs:
             "$sh" -n "$f" || { echo "::error file=$f::$sh -n failed"; fail=1; }
           done < <(git ls-files '*.sh')
           exit "$fail"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4; installs the version in package.json's packageManager
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check and lint the TypeScript scripts
+        run: pnpm typecheck && pnpm lint
       - name: Test shared/ (the files apps copy) and the skills' TypeScript scripts
         run: node --test 'shared/*.test.mts' 'skills/*/scripts/*.test.mts'

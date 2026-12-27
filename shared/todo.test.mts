@@ -33,7 +33,7 @@ test("waiting: what waits on the owner, most urgent first, each a link to its it
   assert.equal(waiting(items), ["- [mango](todo/mango.md ) (now): Approve the privacy page's wording", "- [zebra](todo/zebra.md ) (later): Decide the price"].join("\n"));
   // with a base address and a name for the app: links that work from anywhere
   assert.equal(waiting(items.slice(0, 1), { base: "https://github.com/o/app/blob/main", app: "app" }), "- [app: zebra](https://github.com/o/app/blob/main/todo/zebra.md ) (later): Decide the price");
-  assert.equal(waiting([items[1]!]), "");
+  assert.equal(waiting(items.slice(1, 2)), "");
 });
 
 test("finished: the commits that deleted work items, from git's log", () => {
