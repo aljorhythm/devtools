@@ -71,3 +71,92 @@ test("the same look with no listener, or one for another repo, passes silently",
   assert.equal(withListener(look, ""), "");
   assert.equal(withListener(look, "gh event listen --resource https://github.com/o/other/pull/7 --event x"), "");
 });
+
+// The Stop hook, in a real checkout of a real origin; gh and pgrep are stand-ins (PRS: what `gh pr list` answers).
+const checkout = () => {
+  const root = mkdtempSync(join(tmpdir(), "pr-listen-stop-"));
+  const git = (dir: string, ...args: string[]) => {
+    const run = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim();
+  };
+  const [origin, work, other, bin] = ["origin.git", "work", "other", "bin"].map((d) => join(root, d));
+  spawnSync("git", ["init", "-q", "--bare", "-b", "main", origin!]);
+  spawnSync("git", ["clone", "-q", origin!, other!]);
+  git(other!, "commit", "-q", "--allow-empty", "-m", "first");
+  git(other!, "push", "-q", "origin", "HEAD:main");
+  spawnSync("git", ["clone", "-q", origin!, work!]);
+  spawnSync("mkdir", [bin!]);
+  writeFileSync(join(bin!, "gh"), `#!/usr/bin/env bash\necho "\${PRS:-[]}"\n`, { mode: 0o755 });
+  writeFileSync(join(bin!, "pgrep"), `#!/usr/bin/env bash\n[ -n "$LISTENING" ] && grep -qE -- "\${@: -1}" <<<"$LISTENING"\n`, { mode: 0o755 });
+  return {
+    work: work!,
+    /** Someone else's commit lands on trunk. */
+    lands: (message: string) => {
+      git(other!, "commit", "-q", "--allow-empty", "-m", message);
+      git(other!, "push", "-q", "origin", "HEAD:main");
+    },
+    git: (...args: string[]) => git(work!, ...args),
+    stop: (env: Record<string, string> = {}, input: object = {}) =>
+      spawnSync("bash", [hook, "stop"], { input: JSON.stringify({ cwd: work, ...input }), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LISTENING: "", ...env } }).stdout,
+    done: () => rmSync(root, { recursive: true }),
+  };
+};
+
+test("stopping when trunk has moved since the session last looked: says to sync, see to its PRs and recommend an item, once", () => {
+  const at = checkout();
+  try {
+    assert.equal(at.stop(), ""); // the first stop: nothing to compare with yet
+    assert.equal(at.stop(), "");
+    at.lands("feat: someone else's");
+    at.lands("fix: and another");
+    const out = JSON.parse(at.stop());
+    assert.equal(out.decision, "block");
+    assert.match(out.reason, /2 new commits on origin\/main/);
+    assert.match(out.reason, /sync-trunk\.mts/);
+    assert.match(out.reason, /No open PR of yours here/);
+    assert.match(out.reason, /recommend/);
+    assert.equal(at.stop(), ""); // told once per move
+    at.lands("docs: a third");
+    at.git("pull", "-q", "--ff-only");
+    assert.equal(at.stop(), ""); // the session synced itself: nothing to tell
+  } finally {
+    at.done();
+  }
+});
+
+test("the idle step names this checkout's open PRs, and which need a rebase", () => {
+  const at = checkout();
+  try {
+    at.git("switch", "-q", "-c", "feat/x");
+    const PRS = JSON.stringify([
+      { url: "https://github.com/o/r/pull/7", headRefName: "feat/x", mergeStateStatus: "DIRTY" },
+      { url: "https://github.com/o/r/pull/8", headRefName: "elsewhere", mergeStateStatus: "CLEAN" },
+    ]);
+    const LISTENING = "gh event listen --resource https://github.com/o/r/pull/7 --event x";
+    assert.equal(at.stop({ PRS, LISTENING }), "");
+    at.lands("feat: someone else's");
+    const { reason } = JSON.parse(at.stop({ PRS, LISTENING }));
+    assert.match(reason, /1 new commit on origin\/main/);
+    assert.match(reason, /https:\/\/github\.com\/o\/r\/pull\/7 \(conflicts: rebase it\)/);
+    assert.doesNotMatch(reason, /pull\/8/); // another session's branch
+    assert.doesNotMatch(reason, /No open PR/);
+  } finally {
+    at.done();
+  }
+});
+
+test("a PR without a listener comes first, and a stop already asked about passes", () => {
+  const at = checkout();
+  try {
+    at.git("switch", "-q", "-c", "feat/x");
+    const PRS = JSON.stringify([{ url: "https://github.com/o/r/pull/7", headRefName: "feat/x", mergeStateStatus: "CLEAN" }]);
+    assert.equal(at.stop(), "");
+    at.lands("feat: someone else's");
+    assert.match(JSON.parse(at.stop({ PRS })).reason, /Open PRs without a listener/);
+    assert.equal(at.stop({ PRS }, { stop_hook_active: true }), "");
+    assert.match(JSON.parse(at.stop()).reason, /1 new commit/); // the move is still to be told
+  } finally {
+    at.done();
+  }
+});

@@ -7,6 +7,8 @@
 #                              after a look at a PR's checks while its repo has a listener running, says to wait for it
 #   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
 #                              repo (any worktree), has no `gh event listen` running for it
+#                              and, with nothing to listen for, once each time trunk has moved since the session
+#                              last looked: says to sync, rebase its PRs that need it, and recommend a work item
 #
 # The listener wakes the session on a merge, a close, a review, a conflict, or the checks finishing (so it covers
 # waiting for CI too). Reads the hook's JSON on stdin; prints the hook's JSON answer; never fails the tool call.
@@ -18,6 +20,29 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 listen_cmd() { echo "node $here/pr-listen.mts $1"; }
 listening() { pgrep -f "event listen --resource $1( |\$)" >/dev/null 2>&1; }
 say() { jq -nc --arg event "$1" --arg text "$2" '{hookSpecificOutput: {hookEventName: $event, additionalContext: $text}}'; }
+
+# idle: the dev loop's idle step, when a session is about to stop with nothing to listen for. Trunk moved since the
+# session last looked (remembered in this worktree's git dir: idle.trunk), so it's told once per move to sync, see to
+# its PRs and recommend the next work item. Says nothing the first time, when trunk hasn't moved, when the checkout already has it, or offline.
+idle() {
+  local trunk at was stamp n
+  trunk=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) || exit 0
+  timeout 8 git -C "$dir" fetch -q origin "${trunk#origin/}" 2>/dev/null || exit 0
+  at=$(git -C "$dir" rev-parse "$trunk" 2>/dev/null) || exit 0
+  stamp="$(git -C "$dir" rev-parse --absolute-git-dir)/idle.trunk"
+  was=$(cat "$stamp" 2>/dev/null)
+  echo "$at" > "$stamp"
+  [ -n "$was" ] && [ "$was" != "$at" ] || exit 0
+  git -C "$dir" merge-base --is-ancestor "$at" HEAD 2>/dev/null && exit 0 # the session has it already: it synced itself
+  n=$(git -C "$dir" rev-list --count "$was..$at" 2>/dev/null) || n=""
+  [ "${n:-0}" -gt 0 ] || exit 0
+  jq -nc --arg r "Before you stop: $n new commit$([ "$n" = 1 ] || echo s) on $trunk since this session last looked (the dev loop's idle step).
+1. Sync: node ${here%/dev-loop/scripts}/sync-trunk/scripts/sync-trunk.mts, and read what it says needs action.
+2. $(if [ ${#mine[@]} -eq 0 ]; then echo "No open PR of yours here."; else echo "Your open PRs here: ${mine[*]}. Rebase one that conflicts, or that's behind where the repo requires up to date (your own branch only: one writer per branch), and push; leave the others."; fi)
+3. Nothing of yours in flight? Look at the work items (<app>-todo, or the files in todo/) and recommend the next one in your closing Question line, with why. Don't start it unasked.
+Then end the turn as usual. You're told once per move of trunk." '{decision: "block", reason: $r}'
+  exit 0
+}
 
 input=$(cat)
 command -v jq >/dev/null && command -v gh >/dev/null || exit 0
@@ -64,14 +89,15 @@ stop)
   git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
   branches=$(git -C "$dir" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
   [ -n "$branches" ] || exit 0
-  prs=$(cd "$dir" && gh pr list --author @me --state open --limit 50 --json url,headRefName 2>/dev/null) || exit 0
-  missing=()
-  while IFS=$'\t' read -r url branch; do
+  prs=$(cd "$dir" && gh pr list --author @me --state open --limit 50 --json url,headRefName,mergeStateStatus 2>/dev/null) || exit 0
+  missing=() mine=()
+  while IFS=$'\t' read -r url branch state; do
     [ -n "$url" ] || continue
     grep -qxF "$branch" <<<"$branches" || continue
+    case "$state" in DIRTY) mine+=("$url (conflicts: rebase it)") ;; BEHIND) mine+=("$url (behind, and the repo requires up to date: rebase it)") ;; *) mine+=("$url") ;; esac
     listening "$url" || missing+=("$url")
-  done < <(jq -r '.[] | [.url, .headRefName] | @tsv' <<<"$prs")
-  [ ${#missing[@]} -eq 0 ] && exit 0
+  done < <(jq -r '.[] | [.url, .headRefName, (.mergeStateStatus // "")] | @tsv' <<<"$prs")
+  [ ${#missing[@]} -eq 0 ] && idle
   cmds=$(for u in "${missing[@]}"; do echo "  $(listen_cmd "$u")"; done)
   jq -nc --arg r "Open PRs without a listener: ${missing[*]}. Don't stop and wait: start one listener per PR in the background (Bash with run_in_background), then read each PR once:
 $cmds
