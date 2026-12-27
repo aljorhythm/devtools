@@ -97,6 +97,11 @@ export function again(until: Until, pr: Pr): boolean {
 }
 
 /** One line on why the wait ended, for a PR that is still open. */
+/** A PR as the user can press it: `[repo #N](url )`, the space ending the URL where the raw text is shown. */
+export const named = (url: string) => url.replace(/^https:\/\/github\.com\/[^/]+\/([^/]+)\/pull\/(\d+)$/, "[$1 #$2]($& )");
+/** Said last, whatever ended the listen: how to name the PR when telling the user about it. */
+const tell = (url: string) => console.log(`Telling the user? Name it as a link they can press, never a bare number: ${named(url)}`);
+
 function ending(url: string, pr: Pr): string {
   const bad = failed(pr).map((c) => c.name ?? c.context ?? "a check");
   if (bad.length) return `${url}: checks failed: ${[...new Set(bad)].join(", ")}`;
@@ -142,6 +147,7 @@ export function main(argv: string[]): number {
   if (done(state)) {
     cleanUp(url);
     console.log(`${url} is already ${state.toLowerCase()}: nothing to listen for. Read it and act.`);
+    tell(url);
     return 0;
   }
   const { rest } = flags;
@@ -151,6 +157,7 @@ export function main(argv: string[]): number {
     const pr = view(url, fields);
     if (pr.state === "OPEN" && !again(flags.until, pr)) {
       console.log(ending(url, pr));
+      tell(url);
       return 0;
     }
   }
@@ -172,6 +179,7 @@ export function main(argv: string[]): number {
   if (flags.until !== "event" && listen.status === 0 && last?.state === "OPEN") console.log(ending(url, last));
   const gone = cleanUp(url);
   if (gone > 0) console.log(`${url} is done: deleted its ${gone} event subscription(s)`);
+  if (listen.status === 0) tell(url);
   return listen.status ?? 1;
 }
 

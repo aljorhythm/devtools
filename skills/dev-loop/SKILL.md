@@ -227,6 +227,13 @@ columns "PR", "description", "rebased", "conflict", "CI passed".)*
 - **One row per PR that changed this turn or still needs someone.** A PR that merged or closed this turn gets a
   row with `-` in the middle columns and `merged` or `closed` under Next. Leave out a PR that merged in an
   earlier turn, and anything said before.
+- **Every PR you name is a link, everywhere:** `[app #12](https://github.com/owner/app/pull/12 )`, in the table, in
+  **Needs you** and in a sentence, never a bare `#12`. The user acts by pressing it. The listener prints the link
+  when it exits; copy it.
+- **A turn a listener woke ends the same way:** the table, with the PR that changed and what's next. "Ready to
+  merge" in a sentence with no link is not something the user can act on. *(Source: a session woken by its
+  listener wrote "PR #100's checks passed too, so it's ready to merge", with no link and no table; the user: "not
+  actionable", 2026-12-27.)*
 - **Needs you:** every action that's the user's, in one line; leave the line out when there's none.
 - **Question:** at most one, in one line, with your recommendation. Leave it out when there's none.
 - **No PRs this turn?** One or two sentences with the answer, and nothing else.
