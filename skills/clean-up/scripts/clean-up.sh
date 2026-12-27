@@ -15,8 +15,15 @@ none() { [ "$1" -eq 0 ] && echo "- nothing"; }
 # Every commit on <ref> is already in <base>, by patch (so a rebase-merge counts). Not a squash-merge: see merged_pr.
 contained() { [ -z "$(git -C "$1" cherry "$2" "$3" 2>/dev/null | grep '^+')" ]; }
 # A merged pull request exists for this branch (covers squash-merges). Needs gh.
-merged_pr() { have gh && [ -n "$(cd "$1" && gh pr list --head "$2" --state merged --limit 1 --json number --jq '.[].number' 2>/dev/null)" ]; }
-open_pr() { have gh && [ -n "$(cd "$1" && gh pr list --head "$2" --state open --limit 1 --json number --jq '.[].number' 2>/dev/null)" ]; }
+# Every pull request's state and branch, asked of GitHub once per repo: a question per branch took over ten minutes
+# on six repos with about 250 remote branches.
+PRS=$(mktemp); PRS_ROOT=""; trap 'rm -f "$PRS"' EXIT
+pr_states() {
+  [ "$PRS_ROOT" = "$1" ] && return; PRS_ROOT=$1; : >"$PRS"
+  have gh && (cd "$1" && gh pr list --state all --limit 5000 --json state,headRefName --jq '.[] | "\(.state) \(.headRefName)"' >"$PRS" 2>/dev/null)
+}
+merged_pr() { pr_states "$1"; grep -qxF "MERGED $2" "$PRS"; }
+open_pr() { pr_states "$1"; grep -qxF "OPEN $2" "$PRS"; }
 default_branch() {
   local d
   d=$(git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) && { echo "$d"; return; }
