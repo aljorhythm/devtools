@@ -186,6 +186,23 @@ where the two differ, the app wins.
      app's stacked PR, rebased after the PR beneath merged; main gained another merge before the push,
      2026-12-23. Both commands tried in a throwaway repo.)*
 
+## When idle
+
+A session with nothing in flight doesn't wait to be told that trunk moved. The Stop hook (`pr-listen-hook.sh stop`,
+wired above) does the asking: when the session is about to stop with a listener on each of its PRs, and trunk has
+moved since it last looked, it blocks the stop once and says to:
+
+1. **Sync** (step 0).
+2. **See to its own PRs:** rebase one that conflicts, or that's behind where the repo requires up to date. Its own
+   branches only.
+3. **Recommend the next work item** when nothing of its own is in flight: look at `<app>-todo` and name one in the
+   closing Question line, with why. It doesn't start the item unasked.
+
+It says nothing the first time, when trunk hasn't moved, or when the checkout already has trunk's tip; what it
+last saw is kept in the worktree's git dir (`idle.trunk`). It runs when a turn ends, so a session nobody has
+spoken to since trunk moved hears it at the end of its next turn, not before. *(Source: the user asked for
+sessions to "sync and check and rebase if needed when idle, also recommend todo", 2026-12-27.)*
+
 ## Ending a turn
 
 End every turn the same way: one table, then at most two lines. The details are in the PR; the user reads this
