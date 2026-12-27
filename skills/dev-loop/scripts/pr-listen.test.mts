@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { again, done, EVENTS, onlyReady, prUrl, subscriptionsOn, until } from "./pr-listen.mts";
+import { again, done, EVENTS, named, onlyReady, prUrl, subscriptionsOn, until } from "./pr-listen.mts";
 
 test("subscriptionsOn picks this PR's subscriptions only", () => {
   const subs = [
@@ -204,6 +204,7 @@ test("--until checks: listens through an event that leaves a check running, and 
   assert.equal(r.status, 0, r.err);
   assert.equal(r.listens, 2);
   assert.match(r.out, /pull\/7: checks passed/);
+  assert.match(r.out, /\[r #7\]\(https:\/\/github\.com\/o\/r\/pull\/7 \)/); // how to name it to the user: a link they can press
   assert.doesNotMatch(r.log, /--until/); // not passed on to gh
   assert.match(r.log, /event listen .*--timeout 1m/);
 });
@@ -227,4 +228,8 @@ test("an unknown --until: usage, exit 2", () => {
   assert.equal(r.status, 2);
   assert.match(r.err, /--until checks\|merged/);
   assert.equal(r.log, "");
+});
+
+test("named: a PR as the user can press it, with the space that ends the URL", () => {
+  assert.equal(named("https://github.com/owner/app/pull/12"), "[app #12](https://github.com/owner/app/pull/12 )");
 });
