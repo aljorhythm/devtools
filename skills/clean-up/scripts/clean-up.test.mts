@@ -53,3 +53,20 @@ test("changes nothing", () => {
   spawnSync("bash", [SCRIPT, root], { env: { ...process.env, CLEAN_UP_REMOTE: "0" } });
   assert.equal(git(root, "for-each-ref") + git(root, "worktree", "list"), before);
 });
+
+test("asks GitHub for the repo's pull requests once, not once per branch, and reads a squash-merged branch from it", () => {
+  const root = repo();
+  git(root, "checkout", "-q", "-b", "squashed");
+  commit(root, "e");
+  git(root, "checkout", "-q", "main");
+  const bin = mkdtempSync(join(tmpdir(), "clean-up-gh-"));
+  made.push(bin);
+  const log = join(bin, "calls");
+  // A fake gh: logs each call and answers every pull request's state and branch, as the script asks for them.
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\necho "$*" >> "${log}"\nprintf 'MERGED squashed\\nOPEN unmerged\\n'\n`, { mode: 0o755 });
+  const out = spawnSync("bash", [SCRIPT, root], { encoding: "utf8", env: { ...process.env, CLEAN_UP_REMOTE: "0", PATH: `${bin}:${process.env.PATH}` } }).stdout;
+  assert.match(out, /- done: `squashed`: all in `main`/);
+  assert.match(out, /- keep: `unmerged`: has commits not in `main`/);
+  const calls = execFileSync("cat", [log], { encoding: "utf8" }).trim().split("\n").filter((l) => l.startsWith("pr list"));
+  assert.equal(calls.length, 1);
+});
