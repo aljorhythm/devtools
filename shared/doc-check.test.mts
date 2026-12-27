@@ -10,6 +10,12 @@ test("a work item needs status frontmatter and a title", () => {
   assert.deepEqual(workItemProblems("---\n---\nstatus: now\n"), ["frontmatter needs status: now, next or later", "work item needs a '# ' title line"]);
 });
 
+test("a work item's owner line, when there is one, says the ask on that line", () => {
+  assert.deepEqual(workItemProblems("---\nstatus: next\nowner: Choose the domain\n---\n# T\n"), []);
+  assert.deepEqual(workItemProblems("---\nstatus: next\nowner:\n---\n# T\n"), ["owner: says in one line what only the owner can do or decide, or isn't there"]);
+  assert.deepEqual(workItemProblems("---\nstatus: next\nowner:   \n  - a list\n---\n# T\n"), ["owner: says in one line what only the owner can do or decide, or isn't there"]);
+});
+
 test("relative links only, outside code fences and comments, up to a title", () => {
   const md = [
     "[a](a.md) [w](https://x.y) [m](mailto:x@y) [h](#top) [t](b.md \"title\")",

@@ -2,6 +2,7 @@
 // app. The playbook's agent-conform checks each copy's SHA-256 against devtools' at the playbook's pinned commit.
 // Documentation checks on the given files (CI passes the PR's changed files):
 //   - a work item (todo/*.md, not todo/README.md) has `status: now|next|later` frontmatter and a `# ` title;
+//     an `owner:` line there, if any, says the ask on that line (scripts/todo.mts lists them);
 //   - every relative Markdown link in a .md file resolves to a file or folder, relative to the file;
 //   - no line in a ```mermaid block has a `;`: Mermaid reads it as the end of a statement, so the rest of the line
 //     breaks the diagram. Write `,` instead, or `#59;` for a real semicolon.
@@ -18,6 +19,7 @@ export function workItemProblems(text: string): string[] {
     const end = lines.indexOf("---", 1);
     const front = lines.slice(1, end < 0 ? undefined : end);
     if (!front.some((l) => /^status:\s*(now|next|later)\s*(#.*)?$/.test(l))) problems.push("frontmatter needs status: now, next or later");
+    if (front.some((l) => /^owner:\s*$/.test(l))) problems.push("owner: says in one line what only the owner can do or decide, or isn't there");
   }
   if (!lines.some((l) => l.startsWith("# "))) problems.push("work item needs a '# ' title line");
   return problems;

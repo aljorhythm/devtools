@@ -50,6 +50,13 @@ where the two differ, the app wins.
 1. **Pick** an item from `<app>-todo`'s **now** list, or the one the user names. Work items are one file each in
    `todo/` (`status: now | next | later`). Add new findings as new files as you go; the PR that finishes an item
    deletes its file.
+   **What waits on the owner is a line in the item, not a list kept by hand.** An item that holds a step only the
+   owner can take (a console click, a secret, approving wording, paying) or a decision that's theirs says the ask
+   in its front matter, on one line: `owner: Choose the domain`. `<app>-todo owner` lists every such line, most
+   urgent first, as links (the repo's copy of devtools' `shared/todo.mts`). Add the line when you find the step,
+   and take it out when it's done. *(Source: one app kept a hand-written "waiting on the owner" item; writing the
+   same for three more took three readers of about 95 items, each judging what counted; the user: "rethink if
+   these can be more deterministic and shared", 2026-12-27.)*
    Before starting, look at the open PRs, drafts included (`gh pr list --state open`): if one already covers the
    item, say so and pick another, or ask its session. *(Source: a session built a change another session's draft
    PR already covered, 2026-12-24.)*
