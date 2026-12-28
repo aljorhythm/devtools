@@ -176,10 +176,13 @@ shared skills found these were five separate instructions, each missed at least 
   first, branch the second from the first, set its base to it, and say the order in both bodies: each shows only
   its own change, nothing is resolved twice, and no pipeline minutes go on a branch that must be redone. Not
   when they only share a file in different places, or the first may not merge; never onto a contributor's.
-  Once the lower one merges, the upper one's base is stale and its diff can land in the dead branch instead of
-  the target: replay its own commits onto the target (above), and don't merge it until its base shows the
-  target. *(Source: the user, 2026-12-28: "if we know that PRs are going to conflict we attempt to stack them
-  if it makes sense", to save pipeline minutes as well; this replaces "don't stack".)*
+  The merge order is best effort: say it, and hold nothing up to keep it. Once the lower one merges, a repo
+  that deletes head branches moves the upper one's base to the target (without that setting its diff can land
+  in the dead branch: move the base by hand). Rebase the upper one only if it then needs it: it conflicts, or
+  the repo requires branches up to date; the `--onto` replay is above. A rebase nobody needed is another
+  pipeline run. *(Source: the user, 2026-12-28: "if we know that PRs are going to conflict we attempt to stack
+  them if it makes sense", to save pipeline minutes as well; "for the merging sequence it should be best
+  effort"; "no need to rebase the upper after the lower merge if not needed". This replaces "don't stack".)*
 - **Issues:** if the repo tracks work in issues, reference the one this resolves in the body (`Closes #N`).
 
 **Problem and sequence:** every PR body has a `## Problem, and if we don't do this` section (the problem it
