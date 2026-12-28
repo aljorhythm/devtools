@@ -99,3 +99,18 @@ test("a PR gh can't read: fails with gh's message instead of a partial table", (
   assert.equal(out.stdout, "");
   assert.match(out.stderr, /could not resolve to a PullRequest/);
 });
+
+test("a PR that changes documents gets a pocketdiff link: the one document, or the PR when there are several", () => {
+  const out = checkPrs(["o/r"], [
+    pr(11, { files: [{ path: "src/a.ts" }, { path: "docs/how to.md", additions: 3 }] }),
+    pr(12, { files: [{ path: "README.md" }, { path: "site/Page.HTML" }] }),
+    pr(13, { files: [{ path: "old.md", additions: 0 }, { path: "notes.mdx.ts" }] }),
+  ]);
+  assert.deepEqual(out.stdout.split("\n").slice(0, 5), [
+    HEADER[0] + " pocketdiff |",
+    HEADER[1] + " --- |",
+    `| ${link(11)} | Change 11 | yes | none | passed | merge | [how to.md](https://pocketdiff.dev/github/o/r/pull/11/files/docs/how%20to.md ) |`,
+    `| ${link(12)} | Change 12 | yes | none | passed | merge | [2 documents](https://pocketdiff.dev/github/o/r/pull/12 ) |`,
+    `| ${link(13)} | Change 13 | yes | none | passed | merge |  |`,
+  ]);
+});

@@ -5,6 +5,8 @@
 #        check-prs.sh <owner/repo> ...    # every open PR in the named repos (may be mixed with PRs)
 #        check-prs.sh                     # my open PRs across GitHub (gh search prs --author @me)
 # Output: one Markdown table, a row per PR, sorted by repo then PR number; the same state gives the same output.
+#         When a PR changes a document (Markdown or HTML), the table gains a last column, pocketdiff, with a link to
+#         read it on a phone: the one document, or the whole PR when there are several.
 # Requires: gh (authenticated), jq.
 set -euo pipefail
 
@@ -99,10 +101,22 @@ jq -rs '
     elif (pending | length) > 0 or .mergeStateStatus == "BLOCKED" then 1 else 0 end;
   def list: if length > 8 then (.[:8] | join(", ")) + ", +\(length - 8) more" else join(", ") end;
 
+  # Documents a person reads rather than runs: Markdown and HTML the PR adds or changes.
+  def docs: [.files[]? | select((.additions // 1) > 0) | .path | select(test("\\.(md|mdx|markdown|html|htm)$"; "i"))];
+  def read:
+    docs as $d
+    | "https://pocketdiff.dev/github/\(.repo)/pull/\(.number)" as $u
+    | if ($d | length) == 0 then ""
+      elif ($d | length) == 1 then
+        "[\($d[0] | split("/") | last)](\($u)/files/\($d[0] | split("/") | map(@uri) | join("/")) )"
+      else "[\($d | length) documents](\($u) )" end;
+
   def cell: gsub("\\|"; "\\|") | gsub("[\r\n]+"; " ");
 
-  "| PR | Description | Rebased | Conflicts | CI | Next |",
-  "| --- | --- | --- | --- | --- | --- |",
+  # The pocketdiff column is there only when some PR has a document to read.
+  (map(docs | length) | add > 0) as $read
+  | "| PR | Description | Rebased | Conflicts | CI | Next |" + (if $read then " pocketdiff |" else "" end),
+  "| --- | --- | --- | --- | --- | --- |" + (if $read then " --- |" else "" end),
   ( group_by(.repo)[]
     | . as $prs
     | sort_by(.number)[]
@@ -148,6 +162,7 @@ jq -rs '
           | if length == 0 then
               (if $pr.mergeStateStatus == "BLOCKED" then "blocked by a branch rule" else "merge" end)
             else join("; ") end ) ]
+    | . + (if $read then [$pr | read] else [] end)
     | "| " + (map(cell) | join(" | ")) + " |" ),
   ""
 ' "$TMP/all.jsonl"

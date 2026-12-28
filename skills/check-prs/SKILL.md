@@ -53,11 +53,22 @@ The space after each URL is on purpose: it's still a link as Markdown, and where
 collapsed command output) the clickable URL ends at the space, not at the bracket. *(Source: the user pressed a link
 in the raw output and the URL had the closing bracket on it, 2026-12-26.)*
 
+When a PR changes a document, the table gains a last column, **pocketdiff**:
+
+```markdown
+| PR | Description | Rebased | Conflicts | CI | Next | pocketdiff |
+| --- | --- | --- | --- | --- | --- | --- |
+| [repo #24](https://github.com/owner/repo/pull/24 ) | docs: some change | yes | none | passed | merge | [guide.md](https://pocketdiff.dev/github/owner/repo/pull/24/files/docs/guide.md ) |
+```
+
 - **Rebased:** `yes` | `N behind, fine` | `no: N behind, required` (the repo requires up to date)
 - **Conflicts:** `none` | `yes: files` | `after #N merges (files)` | `#N after this (files)`
 - **CI:** `passed` | `running` | `failed: names` | `none`
 - **Next:** `merge` | `mark ready` | `rebase` | `resolve conflicts` | `fix the check` | `wait for CI` |
   `wait on #N, then rebase` | ...
+
+- **pocketdiff:** a link to read the PR's documents on a phone | empty (the PR has none). No PR with a document, no
+  column.
 
 What each column means:
 
@@ -78,6 +89,12 @@ What each column means:
   hand rebase that understands both sides. "After #N merges" means two open PRs edit the same
   file; the one closer to ready (ready, waiting, behind, failing, conflicting, draft; then lower number)
   should merge first and the other rebases after.
+- **pocketdiff.** A document is a Markdown or HTML file the PR adds or changes: what a person reads rather than runs.
+  One document links to that file, several to the whole PR, on pocketdiff.dev, which lays a GitHub change out for
+  a phone, documents first. The reader signs in there with GitHub and sees only what their account can; without a
+  sign-in the page answers 401, so don't fetch a link to check it. Reviewing and merging stay on GitHub. When you
+  name such a PR in a sentence instead, put the same link after it: `([pocketdiff](https://pocketdiff.dev/github/... ))`.
+  *(Source: the user wanted the link only where a PR has documents to review, Markdown and HTML, 2026-12-28.)*
 - **Next.** Every step that applies, most urgent first, joined by `;`. "Blocked by a branch rule" means
   GitHub says BLOCKED with nothing else visibly wrong: usually a required review or a required check that
   never ran.
