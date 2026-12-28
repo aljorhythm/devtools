@@ -24,12 +24,14 @@ The style below is what a reference repo of the user's passes in full.
 
 **Pipeline must pass**
 - A CI workflow runs on `pull_request`.
-- Its job(s) are **required status checks**, **not strict**: a PR needn't be up to date with the default
-  branch. Strict made every merge force the other open PRs to rebase and rerun CI; the CI run on pushes to
-  the default branch catches two PRs that pass alone but break together, and GitHub still refuses PRs with
-  merge conflicts. *(Source: turned off in five repos after it slowed merging down, 2026-12-08.)*
-- PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so a PR can still
-  catch up when wanted.
+- Its job(s) are **required status checks**, and **strict**: a PR must be up to date with the default branch
+  before it merges, so its checks ran on what will land. A PR's checks run on its own branch, so two PRs that
+  each pass can break the default branch together, and then nothing deploys until someone fixes it. The cost:
+  after each merge, the next PR is rebased and runs its checks again. *(Source: turned off in five repos after
+  it slowed merging down, 2026-12-08; turned on again in every repo after two green PRs left a private app's
+  default branch not compiling and its deploys stopped, 2026-12-28.)*
+- PRs are required (0 approvals is fine), so checks always run. "Update branch" is on, so a PR that is behind
+  catches up with one press, or `gh pr update-branch <n> --rebase`.
 - Auto-merge is on, so a PR marked `gh pr merge --auto --rebase` merges itself once its checks pass.
 - **Head branches are deleted on merge** (`delete_branch_on_merge`). GitHub then retargets PRs stacked on
   the merged branch to the default branch. Branch protection only guards the default branch, so without
@@ -116,7 +118,7 @@ job blocks every PR forever.
 ```bash
 gh api -X PUT repos/<owner/repo>/branches/<default>/protection --input - <<'EOF'
 {
-  "required_status_checks": { "strict": false, "contexts": ["<check name>"] },
+  "required_status_checks": { "strict": true, "contexts": ["<check name>"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0, "dismiss_stale_reviews": true },
   "restrictions": null,
@@ -133,7 +135,7 @@ already required (the list is the whole set, not an addition):
 
 ```bash
 gh api -X PATCH repos/<owner/repo>/branches/<default>/protection/required_status_checks --input - <<'EOF'
-{ "strict": false, "contexts": ["<check name>", "<another check name>"] }
+{ "strict": true, "contexts": ["<check name>", "<another check name>"] }
 EOF
 ```
 

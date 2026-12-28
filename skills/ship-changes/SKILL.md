@@ -45,11 +45,13 @@ The same goes for **editing the PR's description or title** (`gh pr edit`): chec
 PR's description is its record; describing work that isn't in it misleads whoever reads it later. *(Source:
 another of its PRs merged mid-work and its description was then edited to describe the next change, 2026-12-06.)*
 
-**Then pull the target before editing.** A PR that's behind but doesn't conflict can merge as it is: don't rebase
-it just to catch up. But before you edit the branch again (a fix, review feedback, a new change), rebase it onto
+**Then pull the target before editing.** A PR that's behind but doesn't conflict needs a rebase only where the
+repo requires branches up to date, and then once, when it's otherwise ready to merge
+(`gh pr update-branch <n> --rebase`): each catch-up is another pipeline run. But before you edit the branch again (a fix, review feedback, a new change), rebase it onto
 the latest target first, and skim what landed since: other PRs may have changed the skills, agent docs or docs
 you're about to follow. Read any skill or doc change the script flags before editing. *(Source: the user, after
-requiring branches to be up to date was turned off in every repo, 2026-12-09.)*
+requiring branches to be up to date was turned off in every repo, 2026-12-09; it was turned on again,
+2026-12-28.)*
 
 ```bash
 .claude/skills/ship-changes/scripts/pull-base.sh   # rebase onto the target; list what landed, flag skill/doc changes

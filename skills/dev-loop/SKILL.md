@@ -174,7 +174,9 @@ where the two differ, the app wins.
      left behind (a half-made environment, a stale cache) is now the cause, so read that, and say what you
      found. *(Source: a private app's preview deploy, re-run twice in 15 minutes; the first failure had left an
      environment that every later run reused, 2026-12-26.)*
-   - **Behind `main` is fine:** don't rebase just to catch up.
+   - **Behind `main`:** a repo that requires branches up to date (GitHub says `BEHIND`) won't merge it: catch up
+     with `gh pr update-branch <n> --rebase` when the PR is otherwise ready, not after every merge to `main`.
+     Elsewhere it's fine: don't rebase just to catch up.
    - **A conflict needs a rebase** by hand, understanding both sides, then `--force-with-lease`.
    - **Before editing the branch again** (a fix, review feedback, a new change), pull the latest `main` into it
      and read the skill and doc changes that landed (`ship-changes`' `pull-base.sh`).

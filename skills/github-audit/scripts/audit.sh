@@ -49,7 +49,7 @@ else
   expect "enforce_admins"          "$ADMINS" true  "rules apply to admins too"
   expect "pull request required"   "$PR_REQUIRED" true "changes land via PRs, so checks run"
   [[ "$CONTEXTS" != "-" ]] && pass "required status checks = $CONTEXTS" || fail "required status checks = none — the pipeline isn't required to pass"
-  expect "status checks strict (up to date)" "$STRICT" false "not strict: merging needn't wait for a rebase; CI on $BRANCH catches combined breakage"
+  expect "status checks strict (up to date)" "$STRICT" true "strict: a PR is up to date with $BRANCH before it merges, so two green PRs can't break it together"
   REQUIRED=$(gh api "repos/$REPO/branches/$BRANCH/protection" --jq \
     '[(.required_status_checks.contexts // [])[], (.required_status_checks.checks // [])[].context] | unique | .[]')
 fi

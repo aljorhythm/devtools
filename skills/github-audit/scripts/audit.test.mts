@@ -29,7 +29,7 @@ const onStyle: Route[] = [
   ["^api repos/o/r$", { visibility: "public", default_branch: "main", allow_merge_commit: false, allow_squash_merge: false,
     allow_rebase_merge: true, allow_update_branch: true, allow_auto_merge: true, delete_branch_on_merge: true }],
   ["/branches/main/protection$", { required_linear_history: on, allow_force_pushes: off, allow_deletions: off, enforce_admins: on,
-    required_status_checks: { strict: false, contexts: ["test"], checks: [{ context: "test" }] }, required_pull_request_reviews: {} }],
+    required_status_checks: { strict: true, contexts: ["test"], checks: [{ context: "test" }] }, required_pull_request_reviews: {} }],
   ["/actions/workflows$", { workflows: [{ path: ".github/workflows/ci.yml" }] }],
   ["/contents/.github/workflows/ci.yml$", { content: Buffer.from("on:\n  pull_request:\n  push:\n").toString("base64") }],
   ["/commits/main$", { sha: "abc1234def" }],
