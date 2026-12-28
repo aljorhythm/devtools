@@ -171,9 +171,15 @@ shared skills found these were five separate instructions, each missed at least 
 
 - **Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to
   merge, use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
-- **Don't stack PRs/MRs.** Branch every one off the target (`main`/`master`), never off another unmerged PR's
-  branch. Once the lower one squash/rebase-merges, the upper one's base is stale: its diff can land in the dead
-  branch instead of the target. If work depends on unmerged work, wait for it to land.
+- **Stack PRs/MRs only when they'd conflict or one must merge first.** Otherwise branch every one off the
+  target (`main`/`master`). When two of your own will change the same lines, or one needs the other merged
+  first, branch the second from the first, set its base to it, and say the order in both bodies: each shows only
+  its own change, nothing is resolved twice, and no pipeline minutes go on a branch that must be redone. Not
+  when they only share a file in different places, or the first may not merge; never onto a contributor's.
+  Once the lower one merges, the upper one's base is stale and its diff can land in the dead branch instead of
+  the target: replay its own commits onto the target (above), and don't merge it until its base shows the
+  target. *(Source: the user, 2026-12-28: "if we know that PRs are going to conflict we attempt to stack them
+  if it makes sense", to save pipeline minutes as well; this replaces "don't stack".)*
 - **Issues:** if the repo tracks work in issues, reference the one this resolves in the body (`Closes #N`).
 
 **Problem and sequence:** every PR body has a `## Problem, and if we don't do this` section (the problem it

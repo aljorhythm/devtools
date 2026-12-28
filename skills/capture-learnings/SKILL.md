@@ -82,8 +82,8 @@ welcome; re-show the edit if it changed materially.
 ## 6. Raise PRs at each source
 
 - **One PR per source repo**, following that repo's conventions (see `ship-changes`): a branch from the latest
-  default branch (use a separate `git worktree` if the local clone has uncommitted work), one commit, and no
-  stacking on unmerged PRs.
+  default branch (use a separate `git worktree` if the local clone has uncommitted work), one commit, and
+  stacked on an unmerged PR only when it would conflict with it.
 - **The PR body:** what changed, with **each lesson's source**, plus the evidence that any commands were run.
 - **A public target gets no private details.** Shared skills live in a public repo but learn from private
   projects. In a public repo's files, PRs and issues, describe evidence from a private project generically ("a
