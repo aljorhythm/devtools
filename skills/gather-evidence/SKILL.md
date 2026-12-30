@@ -66,7 +66,27 @@ SHA found nothing, 2026-12-22.)*
 ## Taking Screenshots
 
 Point Playwright at your chosen target: the deployed preview URL above, or a local `http://localhost:4173` build
-when you need mocks. If the `playwright` CLI is installed, use it directly:
+when you need mocks.
+
+**In an app that has Playwright, use this skill's script.** It takes each path at desktop and phone width, full
+page, with reduced motion (a full-page shot never scrolls, so anything that animates in on scroll comes out blank
+without it), and prints each file. It fails when a page doesn't answer 2xx, so an error page is never evidence.
+
+```bash
+node "$SKILL_DIR/scripts/screenshot.mts" <url> [path ...] [--out <dir>] [--setup <module>]   # default: "/", into .screenshots/
+```
+
+- Run it from the app's folder: it uses the app's own Playwright (`@playwright/test`, else `playwright`).
+- An app's `<app>-screenshot` is this one line, with the app's URL and pages as its defaults.
+- **What only one app needs goes in a `--setup` module,** not in a copy of the script. It exports either or both:
+  `context(context, { url, size })`, before any page opens (sign in, block a host, seed storage), and
+  `page(page, { url, size, path, shot })`, after the page loads (wait for something, or change the page and call
+  `shot("name")` for one more picture).
+
+*(Source: four apps each kept a near-identical screenshot script; three had drifted apart on viewport, waiting and
+reduced motion, 2026-12-30.)*
+
+Without the script, if the `playwright` CLI is installed, use it directly:
 
 ```bash
 npx playwright screenshot --viewport-size=1280,800 http://localhost:4173 .screenshots/home.png
