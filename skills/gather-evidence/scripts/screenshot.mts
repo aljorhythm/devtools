@@ -11,8 +11,9 @@
 //
 // What only one app needs goes in its --setup module, which exports either or both of:
 //   context(context, { url, size })            before any page opens: sign in, block a host, seed storage
-//   page(page, { url, size, path, shot })      after the page loads, before its shot: wait for something, or
-//                                              change the page and call shot("name") for one more picture
+//   page(page, { url, size, path, shot })      after the page loads: wait for something before its shot, or take
+//                                              the pictures itself with shot("name"), one per state of the page;
+//                                              then the page gets no other
 import { mkdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -59,15 +60,15 @@ export function fileFor(out: string, name: string, size: Size): string {
   return join(out, `${name}-${size}.png`);
 }
 
-function isPlaywright(module: unknown): module is typeof import("playwright") {
+function isPlaywright(loaded: unknown): loaded is typeof import("playwright") {
   // @playwright/test exports its test function, with the browsers on it; playwright exports an object
-  return (typeof module === "object" || typeof module === "function") && module !== null && "chromium" in module;
+  return (typeof loaded === "object" || typeof loaded === "function") && loaded !== null && "chromium" in loaded;
 }
 
 /** A --setup module: each of its two exports is a function, or left out. */
-export function isSetup(module: unknown): module is Setup {
-  if (typeof module !== "object" || module === null) return false;
-  const exported = (name: string): unknown => (name in module ? Reflect.get(module, name) : undefined);
+export function isSetup(loaded: unknown): loaded is Setup {
+  if (typeof loaded !== "object" || loaded === null) return false;
+  const exported = (name: string): unknown => (name in loaded ? Reflect.get(loaded, name) : undefined);
   return ["context", "page"].every((name) => exported(name) === undefined || typeof exported(name) === "function");
 }
 
@@ -75,13 +76,13 @@ export function isSetup(module: unknown): module is Setup {
 function playwright(): typeof import("playwright") {
   const require = createRequire(join(process.cwd(), "package.json"));
   for (const name of ["@playwright/test", "playwright"]) {
-    let module: unknown;
+    let loaded: unknown;
     try {
-      module = require(name); // CommonJS on purpose: imported by path, the package's named exports aren't seen
+      loaded = require(name); // CommonJS on purpose: imported by path, the package's named exports aren't seen
     } catch {
       continue;
     }
-    if (isPlaywright(module)) return module;
+    if (isPlaywright(loaded)) return loaded;
   }
   throw new Error(`No Playwright in ${process.cwd()}: run this from the app's folder, after its install.`);
 }
@@ -97,6 +98,7 @@ export async function screenshot(args: Args, setup: Setup = {}): Promise<string[
       await setup.context?.(context, { url: args.url, size });
       for (const path of args.paths) {
         const page = await context.newPage();
+        const before = files.length;
         const shot = async (name: string) => {
           const file = fileFor(args.out, name, size);
           await page.screenshot({ path: file, fullPage: true });
@@ -108,7 +110,7 @@ export async function screenshot(args: Args, setup: Setup = {}): Promise<string[
         if (!response?.ok()) throw new Error(`${target} answered ${response?.status() ?? "nothing"}: is the app running?`);
         if (setup.page) await setup.page(page, { url: args.url, size, path, shot });
         else await page.waitForLoadState("networkidle");
-        await shot(pageName(path));
+        if (files.length === before) await shot(pageName(path)); // a setup that took its own pictures named them
         await page.close();
       }
       await context.close();

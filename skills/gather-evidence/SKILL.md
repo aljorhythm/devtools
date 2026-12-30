@@ -80,8 +80,8 @@ node "$SKILL_DIR/scripts/screenshot.mts" <url> [path ...] [--out <dir>] [--setup
 - An app's `<app>-screenshot` is this one line, with the app's URL and pages as its defaults.
 - **What only one app needs goes in a `--setup` module,** not in a copy of the script. It exports either or both:
   `context(context, { url, size })`, before any page opens (sign in, block a host, seed storage), and
-  `page(page, { url, size, path, shot })`, after the page loads (wait for something, or change the page and call
-  `shot("name")` for one more picture).
+  `page(page, { url, size, path, shot })`, after the page loads: wait for something before its shot, or take the
+  pictures itself with `shot("name")`, one per state of the page (then the page gets no other).
 
 *(Source: four apps each kept a near-identical screenshot script; three had drifted apart on viewport, waiting and
 reduced motion, 2026-12-30.)*
