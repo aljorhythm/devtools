@@ -200,6 +200,21 @@ solves, and what goes wrong if it isn't merged: who notices, and what) and a `##
 changes, as a Mermaid `sequenceDiagram`: who calls whom, in order; "No flow change" for docs, config or a
 template). Fill in the repo's PR template where it has these sections. *(Source: a private app's PR template
 added both; the user had them made the rule for every repo, 2026-12-23.)*
+  - **Show what changed, not only how it ends up.** When the flow was already there, a reader needs the old one
+    to see the difference. Either way works; pick by how much changed:
+    - **A step added, removed or replaced:** one diagram, using what Mermaid has for it rather than words alone:
+      - `rect rgb(255, 245, 200)` ... `end` shades the changed steps.
+      - `Note over A,B: new` inside it names the change. Keep it to a few words: a long note runs past its box.
+        What it was goes in the sentence under the diagram.
+      - `autonumber` numbers the steps, so that sentence can say "steps 2 and 3 are new".
+      - `box rgb(230, 245, 255) new` ... `end` round a `participant` marks one that wasn't there before.
+    - **The shape itself changed** (another order, another participant): two diagrams, under **Before** and
+      **After**, with the same participant names in both so they can be compared.
+    - A new flow has no before: one plain diagram.
+
+    *(Source: the user, on the diagrams in PR descriptions: "sometimes a before and after, or in the diagram we
+    highlight before and after is good", "using appropriate mermaid features", 2027-01-01. The four above were
+    rendered together with Mermaid 11 before being written here.)*
   - **Check the body before posting it:** write it to a file and run `node scripts/doc-check.mts <file>` (the
     repo's copy of devtools' `shared/doc-check.mts`), then `gh pr create --body-file <file>`. It fails on a `;` in a
     Mermaid block: Mermaid reads `;` as the end of a statement, so the diagram doesn't render. Write `,` instead, or
