@@ -23,18 +23,36 @@ const setUp = (npxExit = 0) => {
   const installs = () => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : []);
   return { tmp, repo, start, installs };
 };
-const said = (out: string) => {
+// Every session is told the routine; what the hook found to say about this checkout comes before it.
+const ROUTINE = /\n*How a session works in this repo[\s\S]*$/;
+const all = (out: string) => {
   const field = (o: unknown, key: string): unknown => (typeof o === "object" && o !== null ? Reflect.get(o, key) : undefined);
   const context = field(field(JSON.parse(out), "hookSpecificOutput"), "additionalContext");
   return typeof context === "string" ? context : "";
 };
+const said = (out: string) => all(out).replace(ROUTINE, "");
+
+test("every session is told the routine, whether or not there is anything else to say", () => {
+  const { tmp, start } = setUp();
+  try {
+    start(); // installs, and says so
+    const second = all(start()); // nothing about the checkout this time
+    assert.match(second, /^How a session works in this repo/);
+    assert.match(second, /check-prs/);
+    assert.match(second, /Needs you:/);
+    assert.match(second, /Question:/);
+    assert.match(second, /never have to type/);
+  } finally {
+    rmSync(tmp, { recursive: true });
+  }
+});
 
 test("skills never installed from this lock: installs them, then says nothing while the lock is the same", () => {
   const { tmp, repo, start, installs } = setUp();
   try {
     assert.match(said(start()), /^Installed the skills .*skills-lock\.json pins/);
     assert.deepEqual(installs(), [`${repo}: skills install --frozen-lockfile --force`]);
-    assert.equal(start(), "");
+    assert.equal(said(start()), "");
     assert.equal(installs().length, 1);
   } finally {
     rmSync(tmp, { recursive: true });
@@ -60,7 +78,7 @@ test("a linked worktree: its own skills and the main checkout's", () => {
     sh(repo, `git worktree add -q ${tree} -b work`);
     start(tree);
     assert.deepEqual(installs().map((line) => line.split(":")[0]).sort(), [repo, tree].sort());
-    assert.equal(start(tree), "");
+    assert.equal(said(start(tree)), "");
   } finally {
     rmSync(tmp, { recursive: true });
   }
@@ -81,7 +99,7 @@ test("no skills-lock.json: nothing to do", () => {
   const { tmp, repo, start, installs } = setUp();
   try {
     sh(repo, "git rm -q skills-lock.json && git -c user.name=t -c user.email=t@example.com commit -qm none");
-    assert.equal(start(), "");
+    assert.equal(said(start()), "");
     assert.deepEqual(installs(), []);
   } finally {
     rmSync(tmp, { recursive: true });

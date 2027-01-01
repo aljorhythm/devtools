@@ -112,6 +112,12 @@ const checkout = () => {
       git(other, "push", "-q", "origin", "HEAD:main");
     },
     git: (...args: string[]) => git(work, ...args),
+    /** The user sends a message. CHECK stands in for check-prs: it prints its arguments as a table would. */
+    prompt: (env: Record<string, string> = {}) => {
+      const check = join(bin, "check-prs");
+      writeFileSync(check, `#!/usr/bin/env bash\n[ -z "$CHECK_FAILS" ] || exit 1\necho "| PR |"; for u in "$@"; do echo "| $u |"; done\n`, { mode: 0o755 });
+      return spawnSync("bash", [hook, "prompt"], { input: JSON.stringify({ cwd: work, prompt: "hello" }), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, DEV_LOOP_CHECK_PRS: check, CHECK_FAILS: "", ...env } }).stdout;
+    },
     stop: (env: Record<string, string> = {}, input: object = {}) =>
       spawnSync("bash", [hook, "stop"], { input: JSON.stringify({ cwd: work, ...input }), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LISTENING: "", ...env } }).stdout,
     done: () => rmSync(root, { recursive: true }),
@@ -171,6 +177,27 @@ test("a PR without a listener comes first, and a stop already asked about passes
     assert.match(answer(at.stop({ PRS })).reason, /Open PRs without a listener/);
     assert.equal(at.stop({ PRS }, { stop_hook_active: true }), "");
     assert.match(answer(at.stop()).reason, /1 new commit/); // the move is still to be told
+  } finally {
+    at.done();
+  }
+});
+
+// The user typed check-prs many times a day to see where their PRs stood. Each message now brings it.
+test("a message from the user brings the state of this checkout's open PRs, and nothing when there are none", () => {
+  const at = checkout();
+  try {
+    at.git("switch", "-q", "-c", "feat/x");
+    const PRS = JSON.stringify([
+      { url: "https://github.com/o/r/pull/7", headRefName: "feat/x", mergeStateStatus: "CLEAN" },
+      { url: "https://github.com/o/r/pull/8", headRefName: "someone-elses-checkout", mergeStateStatus: "CLEAN" },
+    ]);
+    assert.equal(at.prompt(), ""); // no open PR
+    const out = answer(at.prompt({ PRS }));
+    assert.equal(out.hookSpecificOutput.hookEventName, "UserPromptSubmit");
+    assert.match(out.hookSpecificOutput.additionalContext, /\| https:\/\/github\.com\/o\/r\/pull\/7 \|/);
+    assert.doesNotMatch(out.hookSpecificOutput.additionalContext, /pull\/8/); // not on a branch checked out here
+    assert.match(out.hookSpecificOutput.additionalContext, /closing table/);
+    assert.equal(at.prompt({ PRS, CHECK_FAILS: "1" }), ""); // check-prs failed: say nothing rather than something wrong
   } finally {
     at.done();
   }
