@@ -125,7 +125,15 @@ where the two differ, the app wins.
    node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url> --until merged   # merged or closed, or it needs you
    ```
 
-   `--until checks` ends with "checks passed" or "checks failed: <names>": mark the PR ready, or fix it.
+   `--until checks` ends with "checks passed" or "checks failed: <names>": mark the PR ready, or fix it. It exits 0
+   only for "checks passed" (3 otherwise), so a draft is marked ready in one line, and only when it should be:
+
+   ```bash
+   node .claude/skills/dev-loop/scripts/pr-listen.mts <pr-url> --until checks && gh pr ready <pr-url>
+   ```
+
+   *(Source: a session's own line ran `gh pr ready` when the listener returned, and marked five PRs ready whose
+   checks had finished, failed; every listener after that carried a hand-written test for "passed", 2026-12-30.)*
    `--until merged` also stops for a failed check, a conflict or a review asking for changes. Don't write a
    shell loop round the listener. *(Source: a session wrote that loop three times in a day, 2026-12-26.)*
    Started on a PR that has already merged or closed, it says so and exits at once. *(Source: a listener started

@@ -3,7 +3,10 @@
 //
 //   node pr-listen.mts <pr-url> [--until checks|merged] [--timeout <duration>]
 //
-// --until checks   keep listening until every check on the PR has finished, then say how they ended
+// --until checks   keep listening until every check on the PR has finished, then say how they ended. Exits 0 only
+//                  for "checks passed", and 3 for anything else on an open PR, so this is safe as one line:
+//                    node pr-listen.mts <pr-url> --until checks && gh pr ready <pr-url>
+//                  A session's own line marked five PRs ready the moment their checks finished, failed.
 // --until merged   keep listening until the PR merges or closes, or something needs acting on: a check failed, a
 //                  conflict, a review asking for changes
 // Without it, the first event ends the wait. Sessions wrote the same shell loop round this script three times in a
@@ -123,6 +126,12 @@ function ending(url: string, pr: Pr): string {
   return running(pr).length ? `${url}: checks running` : `${url}: checks passed`;
 }
 
+/** Exit status for an open PR once the wait is over: 3 when --until checks ended on anything but passed checks. */
+export const NOT_PASSED = 3;
+export function status(until: Until, pr: Pr, url = ""): number {
+  return until === "checks" && pr.state === "OPEN" && !ending(url, pr).endsWith(": checks passed") ? NOT_PASSED : 0;
+}
+
 const VIEW = "state,isDraft,mergeable,reviewDecision,statusCheckRollup";
 /** One entry of statusCheckRollup, as `gh pr view --json` printed it. */
 function check(json: unknown): Check {
@@ -188,7 +197,7 @@ export function main(argv: string[]): number {
     if (pr.state === "OPEN" && !again(flags.until, pr)) {
       console.log(ending(url, pr));
       tell(url);
-      return 0;
+      return status(flags.until, pr, url);
     }
   }
   let listen;
@@ -210,6 +219,7 @@ export function main(argv: string[]): number {
   const gone = cleanUp(url);
   if (gone > 0) console.log(`${url} is done: deleted its ${gone} event subscription(s)`);
   if (listen.status === 0) tell(url);
+  if (listen.status === 0 && last) return status(flags.until, last, url);
   return listen.status ?? 1;
 }
 
