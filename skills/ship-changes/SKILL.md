@@ -184,6 +184,7 @@ step that changes a setting, attached with `gh pr edit <n> --body-file <body> --
 has the rest): the signed-in email and avatar covered, and never a page while a secret is on it. They are a record
 of one moment, and a description keeps them without adding files to the repo. The Handover section says so, and
 `--local` refuses a body that doesn't mention screenshots, so the session that takes it needn't be reminded.
+`handover-laptop` has both sides of a `local` handover: writing the run sheet, and taking it on the owner's machine.
 *(Source: a local session that took such a handover said it would probably not have saved screenshots unless
 reminded; the rule was written only where that session didn't read, 2027-01-01.)*
 
