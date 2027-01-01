@@ -179,6 +179,14 @@ unfinished on purpose, it stays a draft for whoever takes it. *(Source: two hand
 from its own PRs only by reading them; the user asked for the title, label and draft state to be written down,
 2027-01-01.)*
 
+**A `local` handover's browser steps leave screenshots in the PR's description, not in the repo.** One of each
+step that changes a setting, attached with `gh pr edit <n> --body-file <body> --attach <file>` (`gather-evidence`
+has the rest): the signed-in email and avatar covered, and never a page while a secret is on it. They are a record
+of one moment, and a description keeps them without adding files to the repo. The Handover section says so, and
+`--local` refuses a body that doesn't mention screenshots, so the session that takes it needn't be reminded.
+*(Source: a local session that took such a handover said it would probably not have saved screenshots unless
+reminded; the rule was written only where that session didn't read, 2027-01-01.)*
+
 - **Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to
   merge, use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
 - **Stack PRs/MRs only when they'd conflict or one must merge first.** Otherwise branch every one off the
