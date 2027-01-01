@@ -1,7 +1,9 @@
 // Copied from aljorhythm/devtools shared/docs-only.mts. Don't edit a copy: change it in devtools, then copy it to each
 // app. The playbook's agent-conform checks each copy's SHA-256 against devtools' at the playbook's pinned commit.
 // Whether a change is documentation only, the same rule as the apps' CI Scope steps: every changed file is *.md, or
-// under todo/ or docs/. A docs-only push then needs the documentation checks, not the app's tests and build.
+// under todo/ or docs/, or is skills-lock.json. A docs-only push then needs the documentation checks, not the app's
+// tests and build. The lock counts because it only lists pins of skills kept elsewhere: no test, build or image reads
+// it, and a pin update is the most frequent PR. The skills themselves (skills/, .claude/) can hold code, and don't.
 //   node scripts/docs-only.mts --pre-push   stdin: a pre-push hook's own stdin (<local ref> <sha> <remote ref> <sha>)
 //   node scripts/docs-only.mts --files      stdin: the changed files, one per line
 // Exits 0 when only documentation changed (or nothing did), printing the changed files that still exist, for
@@ -18,7 +20,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
-const DOCS = /(\.md$|^todo\/|^docs\/)/;
+const DOCS = /(\.md$|^todo\/|^docs\/|^skills-lock\.json$)/;
 const ZERO = /^0+$/;
 
 export function docsOnly(files: string[]): boolean {

@@ -10,7 +10,8 @@ test("what each kind of change needs", () => {
   const cases: [string[], typeof DOCS][] = [
     [["development.md"], DOCS],
     [["todo/a.md", "docs/ops/ci.md", "docs/design/shot.png", "CLAUDE.md"], DOCS],
-    [["skills-lock.json"], TOOLING],
+    [["skills-lock.json"], DOCS],
+    [["skills-lock.json", "todo/a.md"], DOCS],
     [["skills/app-ops/SKILL.md", "skills-lock.json", ".claude/settings.json"], TOOLING],
     [["scripts/todo.mts", ".githooks/pre-push", "scripts/doc-check.mts"], TOOLING],
     [["src/server/app.ts"], DEPLOYS],

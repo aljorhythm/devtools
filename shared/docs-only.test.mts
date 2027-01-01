@@ -6,11 +6,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { docsOnly, pushedShas, changedFiles } from "./docs-only.mts";
 
-test("docs are *.md, todo/ and docs/; anything else is code", () => {
+test("docs are *.md, todo/ and docs/; anything else but the skills lock is code", () => {
   assert.equal(docsOnly(["README.md", "todo/x.md", "docs/adr/1.md", "docs/diagram.svg", "skills/a/SKILL.md"]), true);
   assert.equal(docsOnly(["README.md", "src/app.ts"]), false);
-  assert.equal(docsOnly(["skills-lock.json"]), false);
   assert.equal(docsOnly([]), true);
+});
+
+// The lock only lists pins of skills kept elsewhere: no test, build or image reads it, and CI doesn't install from it.
+test("the skills lock needs no code checks either, alone or with docs; the skills themselves do", () => {
+  assert.equal(docsOnly(["skills-lock.json"]), true);
+  assert.equal(docsOnly(["skills-lock.json", "README.md"]), true);
+  assert.equal(docsOnly(["skills-lock.json", "skills/app-tdd/scripts/run.mts"]), false);
+  assert.equal(docsOnly(["skills-lock.json", ".claude/settings.json"]), false);
+  assert.equal(docsOnly(["apps/web/skills-lock.json", "skills-lock.json5"]), false);
 });
 
 test("a deleted ref pushes nothing; other lines name the local sha", () => {
