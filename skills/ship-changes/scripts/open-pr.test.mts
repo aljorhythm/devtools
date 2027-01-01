@@ -110,3 +110,37 @@ test("gh pr create fails: exit 1 with gh's message", () => {
     f.done();
   }
 });
+
+// A handover is found by its label and read by its section: both are the script's to check, not the session's to remember.
+test("--handover: needs a Handover section, and labels the PR; --local adds its label and implies it", () => {
+  const f = fixture();
+  try {
+    const none = f.run(["docs: x", f.body, "--handover"]);
+    assert.equal(none.status, 3);
+    assert.match(none.stderr, /no "## Handover" section/);
+    assert.doesNotMatch(f.calls(), /pr create/);
+    writeFileSync(f.body, GOOD + "\n## Handover\n\nFor this repo's session. Nothing is left.\n");
+    const one = f.run(["docs: x", f.body, "--handover"]);
+    assert.equal(one.status, 0, one.stderr);
+    assert.match(f.calls(), /^pr create --label handover --draft --assignee @me --head feat\/x /m);
+    const both = f.run(["docs: x", f.body, "--local"]);
+    assert.equal(both.status, 0, both.stderr);
+    assert.match(f.calls(), /^pr create --label handover --label local --draft /m);
+  } finally {
+    f.done();
+  }
+});
+
+test("--handover, and gh refuses (a label that isn't there): exit 1, and how to make the labels", () => {
+  const f = fixture();
+  try {
+    writeFileSync(f.body, GOOD + "\n## Handover\n\nx\n");
+    const r = f.run(["docs: x", f.body, "--handover"], { CREATE_FAILS: "1" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /gh label create handover/);
+    const plain = f.run(["docs: x", f.body], { CREATE_FAILS: "1" });
+    assert.doesNotMatch(plain.stderr, /gh label create/);
+  } finally {
+    f.done();
+  }
+});

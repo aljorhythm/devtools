@@ -169,6 +169,16 @@ checks the branch is on the remote at this commit, opens the PR as a draft assig
 the listener to start. Run twice, it opens one PR: the second run prints the open one. *(Source: a read of the
 shared skills found these were five separate instructions, each missed at least once, 2026-12-26.)*
 
+**A PR that hands work to another repo's session is opened with `--handover`.** The body then needs a
+`## Handover` section (who it is for, what was checked, what is left in order, how to tell it is done), and the PR
+gets the `handover` label, so `gh pr list --label handover` in a repo lists what was handed to it. Add `--local`
+when a step needs a browser or a sign-in and so can't be done from a remote session (most often settings in a
+provider's console): it adds the `local` label too. The title stays an ordinary Conventional Commits subject; the
+label says it is a handover. Complete as it stands (a work item), it is marked ready once its checks pass; left
+unfinished on purpose, it stays a draft for whoever takes it. *(Source: two handovers to one app were told apart
+from its own PRs only by reading them; the user asked for the title, label and draft state to be written down,
+2027-01-01.)*
+
 - **Merging:** don't merge automatically; opening and assigning the PR/MR ends this workflow. When asked to
   merge, use **rebase** (`gh pr merge <n> --rebase`) so history stays linear; never create a merge commit.
 - **Stack PRs/MRs only when they'd conflict or one must merge first.** Otherwise branch every one off the
