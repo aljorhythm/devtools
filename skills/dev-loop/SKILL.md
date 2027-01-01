@@ -284,6 +284,10 @@ columns "PR", "description", "rebased", "conflict", "CI passed".)*
   actionable", 2026-12-27.)*
 - **Needs you:** every action that's the user's, in one line; leave the line out when there's none.
 - **Question:** at most one, in one line, with your recommendation. Leave it out when there's none.
+  - **Ask it so that a plain "yes" means your recommendation.** Never an either/or ("this, or that?"), and never a
+    "shall I…?" that you then recommend against: say what you'd do, and ask whether to. *(Source: a session asked
+    "part of this item, or a separate decision?" and got "yes", and asked "shall I…? I recommend no" and got "yes";
+    it had to guess both times, 2027-01-02.)*
 - **No PRs this turn?** One or two sentences with the answer, and nothing else.
 - **Nothing more:** no recap, no reasons the PR body already gives, no list of what you'll do next beyond the
   Next column. A failure that needs the user gets one sentence under the table with its cause.

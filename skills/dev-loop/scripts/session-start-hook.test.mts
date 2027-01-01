@@ -43,6 +43,7 @@ test("every session is told the routine, whether or not there is anything else t
     assert.match(second, /check-prs/);
     assert.match(second, /Needs you:/);
     assert.match(second, /Question:/);
+    assert.match(second, /a plain 'yes' means your recommendation/);
     assert.match(second, /never have to type/);
   } finally {
     rmSync(tmp, { recursive: true });
