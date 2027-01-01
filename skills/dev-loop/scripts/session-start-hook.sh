@@ -11,7 +11,8 @@
 #   git-ignored, so a pull, a new worktree or a checkout nobody has pulled in leaves old copies behind. What was
 #   installed last is remembered in the git dir (skills-lock.installed: the lock's SHA-256), so a current checkout
 #   costs one hash.
-# Says nothing when all is current. Never stashes, resets or discards.
+# Then, every time, the routine: how a session works here, in a few lines, so a session that never loads the skill
+# still ends its turns the same way. Never stashes, resets or discards.
 # Reads the hook's JSON on stdin; prints the hook's JSON answer; never blocks the session.
 set -uo pipefail
 
@@ -52,9 +53,17 @@ all_skills_current() {
   main=$(dirname "$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
   [ "$main" = "$top" ] || [ ! -d "$main/.git" ] || skills_current "$main"
 }
-answer() { # answer <note>: the hook's JSON, or nothing for an empty note
-  [ -n "$1" ] || exit 0
-  jq -nc --arg t "$1 (dev-loop step 0)" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $t}}'
+# What every session is told, whether or not it ever loads the dev-loop skill: the hooks reach every session, and a
+# skill only the ones that load it. Short on purpose; the skill has the rest.
+routine="How a session works in this repo (the dev-loop skill has the rest: read it before a change):
+- Trunk is synced for you, at the start and whenever it moves. The user should never have to type sync-trunk or check-prs.
+- Each PR you open gets a listener in the background, when the hook says so. Never poll a PR or its checks.
+- Each message from the user brings your open PRs as check-prs reads them at that moment: use that, and read a PR again only after you change it.
+- End every turn with that table: a row for each PR that changed this turn or still needs someone, and every PR you name anywhere a link. Then at most a 'Needs you:' line and one 'Question:' line with your recommendation. No recap."
+answer() { # answer <note>: the hook's JSON: what it found about this checkout, if anything, then the routine
+  jq -nc --arg t "${1:+$1 (dev-loop step 0)
+
+}$routine" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $t}}'
   exit 0
 }
 

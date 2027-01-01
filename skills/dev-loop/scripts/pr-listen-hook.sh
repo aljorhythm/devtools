@@ -9,6 +9,9 @@
 #                              repo (any worktree), has no `gh event listen` running for it
 #                              and, with nothing to listen for, once each time trunk has moved since the session
 #                              last looked: says to sync, rebase its PRs that need it, and recommend a work item
+#   pr-listen-hook.sh prompt   UserPromptSubmit: hands the session its open PRs (those on a branch checked out in
+#                              this repo) as check-prs reads them now, so its closing table is fresh and the user
+#                              needn't type check-prs. Says nothing with no open PR, or when check-prs fails.
 #
 # The listener wakes the session on a merge, a close, a review, a conflict, or the checks finishing (so it covers
 # waiting for CI too). Reads the hook's JSON on stdin; prints the hook's JSON answer; never fails the tool call.
@@ -103,5 +106,23 @@ stop)
 $cmds
 Each exits on its first event (merged, closed, review, conflict, checks done): read the PR, act, and listen again. If you're not the session working on one of these, say so and stop." '{decision: "block", reason: $r}'
   ;;
-*) echo "usage: pr-listen-hook.sh opened|stop  (hook JSON on stdin)" >&2; exit 0 ;;
+prompt)
+  dir=$(jq -r '.cwd // empty' <<<"$input"); dir=${dir:-$PWD}
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+  branches=$(git -C "$dir" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
+  [ -n "$branches" ] || exit 0
+  prs=$(cd "$dir" && timeout 8 gh pr list --author @me --state open --limit 50 --json url,headRefName 2>/dev/null) || exit 0
+  urls=()
+  while IFS=$'\t' read -r url branch; do
+    [ -n "$url" ] && grep -qxF "$branch" <<<"$branches" && urls+=("$url")
+  done < <(jq -r '.[] | [.url, .headRefName] | @tsv' <<<"$prs")
+  [ ${#urls[@]} -gt 0 ] || exit 0
+  check=${DEV_LOOP_CHECK_PRS:-${here%/dev-loop/scripts}/check-prs/scripts/check-prs.sh}
+  [ -x "$check" ] || exit 0
+  # Something wrong is worse than nothing: a failed or slow check-prs says nothing, and the session reads as before.
+  table=$(cd "$dir" && timeout 20 "$check" "${urls[@]}" 2>/dev/null) && [ -n "$table" ] || exit 0
+  say UserPromptSubmit "Your open PRs here, as check-prs reads them now. Use it for this turn's closing table (read a PR again only after you change it); the user didn't ask for it and needn't be told it arrived:
+$table"
+  ;;
+*) echo "usage: pr-listen-hook.sh opened|stop|prompt  (hook JSON on stdin)" >&2; exit 0 ;;
 esac

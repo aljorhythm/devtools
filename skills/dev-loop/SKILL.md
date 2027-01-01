@@ -218,11 +218,38 @@ last saw is kept in the worktree's git dir (`idle.trunk`). It runs when a turn e
 spoken to since trunk moved hears it at the end of its next turn, not before. *(Source: the user asked for
 sessions to "sync and check and rebase if needed when idle, also recommend todo", 2026-12-27.)*
 
+## What the user never types
+
+The user shouldn't have to type `sync-trunk` or `check-prs`, or tell a session how to end a turn. The hooks do it,
+because they reach every session and this skill only the ones that load it:
+
+- **At the start of a session,** `session-start-hook.sh` syncs trunk and the skills, then tells the session the
+  routine in a few lines: trunk is synced for it, each PR gets a listener, each message brings its PRs' state,
+  and how a turn ends. After a long conversation is summarised it is told again.
+- **With each message from the user,** `pr-listen-hook.sh prompt` hands the session its open PRs (those on a branch
+  checked out in this repo) as `check-prs` reads them at that moment. The closing table is then fresh without
+  anyone asking. It says nothing with no open PR, or when `check-prs` fails or takes too long.
+- **When a turn ends,** `pr-listen-hook.sh stop` sees to the listeners and the idle step, above.
+
+*(Source: the user typed check-prs and sync-trunk many times a day, and other sessions ended their turns
+differently: "it's not standardised across other sessions", "i should need as little typing", "or is it also
+that dev-loop is not run in the sessions", 2027-01-02.)* Each repo wires the message hook in its committed
+`.claude/settings.json`, beside the two above:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 30,
+      "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] || f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/dev-loop/scripts/pr-listen-hook.sh\"; [ -f \"$f\" ] && bash \"$f\" prompt || true" }] }]
+  }
+}
+```
+
 ## Ending a turn
 
 End every turn the same way: one table, then at most two lines. The details are in the PR; the user reads this
-on a phone, between other sessions. The table is `check-prs`'s, so every session's report looks the same: run it
-on the turn's PRs and show its output. *(Source: the user, 2026-12-25: "every session has too much prose like
+on a phone, between other sessions. The table is `check-prs`'s, so every session's report looks the same: it
+arrives with each message (above); run it yourself on a PR you changed this turn, and show its output. *(Source: the user, 2026-12-25: "every session has too much prose like
 this at the end of a turn ... can we make it concise and standardise ... maybe a table is good", with the
 columns "PR", "description", "rebased", "conflict", "CI passed".)*
 
