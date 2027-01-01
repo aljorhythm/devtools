@@ -57,6 +57,8 @@ all_skills_current() {
 # skill only the ones that load it. Short on purpose; the skill has the rest.
 routine="How a session works in this repo (the dev-loop skill has the rest: read it before a change):
 - Trunk is synced for you, at the start and whenever it moves. The user should never have to type sync-trunk or check-prs.
+- Before any code change, load this app's test-first skill (<app>-tdd): one failing test, seen failing for the right reason, then the code for it. Not tests in a batch, and not a test written after.
+- One behaviour per PR, split before it is opened and not after a review: a PR someone can read in one sitting.
 - Each PR you open gets a listener in the background, when the hook says so. Never poll a PR or its checks.
 - Each message from the user brings your open PRs as check-prs reads them at that moment: use that, and read a PR again only after you change it.
 - End every turn with that table: a row for each PR that changed this turn or still needs someone, and every PR you name anywhere a link. Then at most a 'Needs you:' line and one 'Question:' line with your recommendation. No recap."

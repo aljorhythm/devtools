@@ -61,9 +61,15 @@ where the two differ, the app wins.
    item, say so and pick another, or ask its session. *(Source: a session built a change another session's draft
    PR already covered, 2026-12-24.)*
 2. **Branch** from the latest `main`: `feat/…`, `fix/…`, `test/…`, `dev/…` (tooling and docs), unless the app
-   says otherwise. **One PR per concern:** a bug found along the way gets its own branch.
-3. **Test first** with the app's TDD skill (`<app>-tdd`): a failing test at the right level, then the smallest
-   change that passes.
+   says otherwise. **One PR per concern:** a bug found along the way gets its own branch. **One behaviour per PR,**
+   split before it is opened and not after a review: `open-pr.sh` says so when a PR is over 400 changed lines,
+   tests and lock files aside, and still opens it.
+3. **Test first** with the app's TDD skill (`<app>-tdd`): load it before any code change. One failing test at the
+   right level, seen failing for the right reason, then the smallest change that passes; not tests in a batch, and
+   not a test written after. The session-start hook says this and the line above to every session. *(Source: a
+   session opened one PR of about 2,200 added lines across 30 files, with its tests written in three batches and
+   one passing before its code existed; the user had to ask for a split and whether the TDD skill was used,
+   2027-01-02.)*
 4. **Check:** `<app>-check` (typecheck, lint, unit tests, as the app defines it). When a page or endpoint changed,
    run only the browser specs it touches (`<app>-e2e <spec>`, where the command takes one) and leave the full
    suite to the PR's CI. Format with the app's own pinned formatter, never the latest. Quote the results.

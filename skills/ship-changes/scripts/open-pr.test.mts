@@ -149,3 +149,34 @@ test("--handover, and gh refuses (a label that isn't there): exit 1, and how to 
     f.done();
   }
 });
+
+test("a big PR is opened all the same, with a word on splitting it; tests and lock files don't count", () => {
+  const f = fixture();
+  try {
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n") + "\n";
+    writeFileSync(join(f.repo, "app.test.ts"), lines(900));
+    writeFileSync(join(f.repo, "package-lock.json"), lines(900));
+    writeFileSync(join(f.repo, "app.ts"), lines(40));
+    f.git("add", "-A");
+    f.git("commit", "-q", "-m", "feat: small, with big tests");
+    f.git("push", "-q", "origin", "feat/x");
+    const small = f.run(["feat: x", f.body]);
+    assert.equal(small.status, 0, small.stderr);
+    assert.doesNotMatch(small.stderr, /split/);
+
+    writeFileSync(join(f.repo, "app.ts"), lines(401));
+    writeFileSync(join(f.repo, "other.ts"), lines(10));
+    f.git("add", "-A");
+    f.git("commit", "-q", "-m", "feat: big");
+    f.git("push", "-q", "origin", "feat/x");
+    const big = f.run(["feat: x", f.body]);
+    assert.equal(big.status, 0, big.stderr);
+    assert.match(big.stdout, /pull\/9/);
+    assert.match(big.stderr, /411 lines in 2 files.*over 400/);
+    assert.match(big.stderr, /split/);
+    const raised = f.run(["feat: x", f.body], { OPEN_PR_MAX_LINES: "500" });
+    assert.doesNotMatch(raised.stderr, /split/);
+  } finally {
+    f.done();
+  }
+});
