@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { again, done, EVENTS, named, onlyReady, prUrl, subscriptionsOn, until } from "./pr-listen.mts";
+import { again, done, EVENTS, named, NOT_PASSED, onlyReady, prUrl, status, subscriptionsOn, until } from "./pr-listen.mts";
 
 test("subscriptionsOn picks this PR's subscriptions only", () => {
   const subs = [
@@ -211,7 +211,7 @@ test("--until checks: listens through an event that leaves a check running, and 
 
 test("--until checks, and they have already finished: says so and never listens", () => {
   const r = listenUntil("checks", [{ ...open, isDraft: true, statusCheckRollup: [runCheck("COMPLETED", "FAILURE")] }]);
-  assert.equal(r.status, 0, r.err);
+  assert.equal(r.status, NOT_PASSED, r.err); // finished isn't passed: `&& gh pr ready` must not run
   assert.equal(r.listens, 0);
   assert.match(r.out, /pull\/7: checks failed/);
 });
@@ -232,4 +232,20 @@ test("an unknown --until: usage, exit 2", () => {
 
 test("named: a PR as the user can press it, with the space that ends the URL", () => {
   assert.equal(named("https://github.com/owner/app/pull/12"), "[app #12](https://github.com/owner/app/pull/12 )");
+});
+
+// A session marked PRs ready when their checks had finished, failed: "finished" has to be told from "passed".
+test("--until checks exits 0 only for passed checks on an open PR", () => {
+  const passed = { state: "OPEN", statusCheckRollup: [{ name: "Check", status: "COMPLETED", conclusion: "SUCCESS" }] };
+  const failed = { state: "OPEN", statusCheckRollup: [{ name: "Check", status: "COMPLETED", conclusion: "FAILURE" }] };
+  const never = { state: "OPEN", statusCheckRollup: [{ name: "Check", status: "COMPLETED", conclusion: "STARTUP_FAILURE" }] };
+  const conflict = { ...passed, mergeable: "CONFLICTING" };
+  assert.equal(status("checks", passed), 0);
+  assert.equal(status("checks", failed), NOT_PASSED);
+  assert.equal(status("checks", never), NOT_PASSED);
+  assert.equal(status("checks", conflict), NOT_PASSED);
+  // Only --until checks: the other waits end for reasons the caller reads, and a merged PR has nothing to mark ready.
+  assert.equal(status("merged", failed), 0);
+  assert.equal(status("event", failed), 0);
+  assert.equal(status("checks", { ...failed, state: "MERGED" }), 0);
 });
