@@ -13,6 +13,7 @@
 #   1. not on the trunk; the body file exists and has "## Problem, and if we don't do this" and "## Sequence"
 #   2. the repo's scripts/doc-check.mts passes on the body, where the repo has one (links, a ";" in a diagram)
 #   3. the branch is on the remote, at this commit
+#      then a word on size, if the change is over 400 lines with tests and lock files aside: it still opens
 #   4. the branch already has an open PR: prints it and stops, so running this twice opens one PR
 #   5. gh pr create --draft --assignee @me, naming the branch (a shallow clone needs that)
 # Then prints the PR's URL and what comes next: listen to it, and mark it ready when its checks pass.
@@ -63,6 +64,21 @@ fi
 remote=$(git ls-remote --heads origin "$branch" 2>/dev/null | cut -f1)
 if [ "$remote" != "$(git rev-parse HEAD)" ]; then
   echo "open-pr: origin/$branch is ${remote:-not there}, and HEAD is $(git rev-parse --short HEAD). Push first: git push -u origin $branch" >&2; exit 2
+fi
+
+# A word on size, never a refusal: what a reviewer reads, so tests, snapshots and lock files don't count.
+# OPEN_PR_MAX_LINES sets the line (400).
+onto=$base
+[ -n "$onto" ] || onto=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+[ -n "$onto" ] || for b in main master; do git rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null && { onto=$b; break; }; done
+if [ -n "$onto" ] && git rev-parse -q --verify "refs/remotes/origin/$onto" >/dev/null; then
+  read -r changed files < <(git diff --numstat "origin/$onto...HEAD" 2>/dev/null | awk -F'\t' '
+    $1 == "-" || $3 ~ /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|skills-lock\.json)$/ || $3 ~ /\.(test|spec)\.[a-z]+$/ || $3 ~ /__snapshots__\// { next }
+    { n += $1 + $2; f++ } END { print n + 0, f + 0 }')
+  max=${OPEN_PR_MAX_LINES:-400}
+  if [ "${changed:-0}" -gt "$max" ]; then
+    echo "open-pr: this PR changes $changed lines in $files files, tests and lock files aside (over $max): hard to review. If it holds more than one behaviour, split it before asking for review: one behaviour per PR." >&2
+  fi
 fi
 
 next() {

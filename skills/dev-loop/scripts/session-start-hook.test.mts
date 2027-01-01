@@ -38,6 +38,8 @@ test("every session is told the routine, whether or not there is anything else t
     start(); // installs, and says so
     const second = all(start()); // nothing about the checkout this time
     assert.match(second, /^How a session works in this repo/);
+    assert.match(second, /Before any code change, load this app's test-first skill/);
+    assert.match(second, /One behaviour per PR/);
     assert.match(second, /check-prs/);
     assert.match(second, /Needs you:/);
     assert.match(second, /Question:/);

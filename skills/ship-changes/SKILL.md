@@ -169,6 +169,11 @@ checks the branch is on the remote at this commit, opens the PR as a draft assig
 the listener to start. Run twice, it opens one PR: the second run prints the open one. *(Source: a read of the
 shared skills found these were five separate instructions, each missed at least once, 2026-12-26.)*
 
+**A big PR gets a word on splitting it, and still opens.** Over 400 changed lines, with tests, snapshots and lock
+files aside, the script says how many and in how many files, and to split it if it holds more than one behaviour.
+`OPEN_PR_MAX_LINES` moves the line. *(Source: the user, of a PR of about 2,200 added lines: "split it a little more
+aggresively it's hard to review", "i think each small functionality is also ok", 2027-01-02.)*
+
 **A PR that hands work to another repo's session is opened with `--handover`.** The body then needs a
 `## Handover` section (who it is for, what was checked, what is left in order, how to tell it is done), and the PR
 gets the `handover` label, so `gh pr list --label handover` in a repo lists what was handed to it. Add `--local`
