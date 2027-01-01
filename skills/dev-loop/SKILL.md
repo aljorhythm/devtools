@@ -218,6 +218,9 @@ moved since it last looked, it blocks the stop once and says to:
    branches only.
 3. **Recommend the next work item** when nothing of its own is in flight: look at `<app>-todo` and name one in the
    closing Question line, with why. It doesn't start the item unasked.
+   **List them each time:** run `<app>-todo` (or read the statuses in `todo/`) before saying which is next, or
+   that none is left. Never from memory: items are added and change status between turns. *(Source: a session
+   told the user no `next` item was left when two were, going by what it remembered, 2027-01-02.)*
 
 It says nothing the first time, when trunk hasn't moved, or when the checkout already has trunk's tip; what it
 last saw is kept in the worktree's git dir (`idle.trunk`). It runs when a turn ends, so a session nobody has
