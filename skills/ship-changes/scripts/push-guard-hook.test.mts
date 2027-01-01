@@ -71,3 +71,18 @@ test("as a hook: a deny answer for a refused command, nothing otherwise", () => 
   assert.equal(bad.status, 0);
   assert.equal(bad.stdout, "");
 });
+
+test("gh pr create is refused: open-pr.sh opens a PR; other gh commands, and text that mentions it, pass", () => {
+  for (const c of ["gh pr create --title x --body y", "cd ../r && gh pr create --draft --fill", "git push -u origin feat/x && gh pr create -t x -F body.md", "gh -R o/r pr create --fill"])
+    assert.match(refusal(c) ?? "", /open-pr\.sh/, c);
+  for (const c of ["gh pr list", "gh pr edit 3 --body-file b.md", "gh pr ready 3", "scripts/open-pr.sh 'feat: x' body.md", 'git commit -m "used gh pr create by hand"', "gh issue create --title x"])
+    assert.equal(refusal(c), null, c);
+  assert.equal(refusal("SHIP_GUARD=off gh pr create --fill"), null);
+});
+
+test("as a hook: gh pr create alone, with no git in the command, is still refused", () => {
+  const hook = fileURLToPath(new URL("./push-guard-hook.mts", import.meta.url));
+  const r = spawnSync("node", [hook], { input: JSON.stringify({ tool_input: { command: "gh pr create --fill" }, cwd: "/" }), encoding: "utf8" });
+  assert.match(r.stdout, /"deny"/);
+  assert.match(r.stdout, /open-pr\.sh/);
+});

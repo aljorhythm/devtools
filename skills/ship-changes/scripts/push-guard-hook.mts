@@ -1,9 +1,10 @@
-// A Claude Code PreToolUse hook on Bash that refuses the three git commands this skill says never to run, before
+// A Claude Code PreToolUse hook on Bash that refuses the commands this skill says never to run, before
 // they run, and says what to run instead:
 //
 //   git push --force (or -f) with no lease      -> --force-with-lease
 //   git push to main, master or develop          -> a branch and a PR
 //   git reset --soft origin/<branch>             -> reset to the merge base, then rebase
+//   gh pr create                                 -> this skill's scripts/open-pr.sh (a draft, assigned, body checked)
 //
 // Wire it in a repo's .claude/settings.json (see this skill's SKILL.md). Reads the hook's JSON on stdin and prints
 // a "deny" answer, or nothing. When the user has asked for one of these in so many words, put SHIP_GUARD=off in
@@ -33,6 +34,14 @@ export function refusal(command: string, branch = ""): string | null {
   if (/(^|\s)SHIP_GUARD=off(\s|$)/.test(command)) return null;
   for (const part of code(command).split(/&&|\|\||[;|\n]/)) {
     const words = part.trim().split(/\s+/);
+    // gh pr create, with gh's own options (-R <repo>) skipped
+    const gh = words.indexOf("gh");
+    if (gh >= 0) {
+      let j = gh + 1;
+      while (j < words.length && words[j]?.startsWith("-")) j += words[j] === "-R" || words[j] === "--repo" ? 2 : 1;
+      if (words[j] === "pr" && words[j + 1] === "create")
+        return "Open a PR with ship-changes' scripts/open-pr.sh <title> <body-file> [--base <branch>], not gh pr create: it checks the description, opens a draft assigned to you, and says what to listen to.";
+    }
     const at = words.indexOf("git");
     if (at < 0) continue;
     // skip git's own options (-C <dir>, -c <k=v>) to find the subcommand
@@ -72,7 +81,7 @@ export function main(stdin: string): string {
     return "";
   }
   const command = text(field(input, "tool_input"), "command") ?? "";
-  if (!/\bgit\b/.test(command)) return "";
+  if (!/\b(git|gh)\b/.test(command)) return "";
   let branch = "";
   try {
     branch = execFileSync("git", ["-C", text(input, "cwd") || ".", "branch", "--show-current"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
