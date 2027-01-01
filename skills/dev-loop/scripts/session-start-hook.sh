@@ -61,7 +61,7 @@ routine="How a session works in this repo (the dev-loop skill has the rest: read
 - One behaviour per PR, split before it is opened and not after a review: a PR someone can read in one sitting.
 - Each PR you open gets a listener in the background, when the hook says so. Never poll a PR or its checks.
 - Each message from the user brings your open PRs as check-prs reads them at that moment: use that, and read a PR again only after you change it.
-- End every turn with that table: a row for each PR that changed this turn or still needs someone, and every PR you name anywhere a link. Then at most a 'Needs you:' line and one 'Question:' line with your recommendation. No recap."
+- End every turn with that table: a row for each PR that changed this turn or still needs someone, and every PR you name anywhere a link. Then at most a 'Needs you:' line and one 'Question:' line with your recommendation, asked so that a plain 'yes' means your recommendation: never an either/or. No recap."
 answer() { # answer <note>: the hook's JSON: what it found about this checkout, if anything, then the routine
   jq -nc --arg t "${1:+$1 (dev-loop step 0)
 
