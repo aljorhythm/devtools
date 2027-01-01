@@ -6,7 +6,8 @@
 # --handover  the PR hands work to this repo from another session: the body must have a "## Handover" section (who
 #             it is for, what was checked, what is left, how to tell it is done), and the PR gets the `handover` label
 # --local     a handover with a step that needs a browser or a sign-in, so it can't be done from a remote session:
-#             the `local` label too. Implies --handover.
+#             the `local` label too. Implies --handover. The body must say where the steps' screenshots go (this
+#             PR's description, not the repo), so whoever takes it needn't be reminded.
 #
 # In order, stopping at the first that fails:
 #   1. not on the trunk; the body file exists and has "## Problem, and if we don't do this" and "## Sequence"
@@ -50,6 +51,9 @@ grep -q '^## Sequence' "$body" || missing+=("## Sequence")
 [ -z "$handover" ] || grep -q '^## Handover' "$body" || missing+=("## Handover")
 if [ ${#missing[@]} -gt 0 ]; then
   printf 'open-pr: the body has no "%s" section\n' "${missing[@]}" >&2; exit 3
+fi
+if [ -n "$local_too" ] && ! grep -qi 'screenshot' "$body"; then
+  echo "open-pr: a --local handover says where its screenshots go: one of each browser step, in this PR's description (gh pr edit --attach), not in the repo" >&2; exit 3
 fi
 if [ -f "$root/scripts/doc-check.mts" ]; then
   (cd "$root" && node scripts/doc-check.mts "$(realpath "$body")") >&2 || { echo "open-pr: the body failed doc-check; fix it and run this again" >&2; exit 3; }
