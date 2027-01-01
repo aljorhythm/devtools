@@ -1,8 +1,8 @@
 // Copied from aljorhythm/devtools shared/change-scope.mts. Don't edit a copy: change it in devtools, then copy it to
 // each app. The playbook's agent-conform checks each copy's SHA-256 against devtools' at the playbook's pinned commit.
 // What a change needs from the pipeline, decided in one place for every workflow:
-//   docs_only   every changed file is documentation (scripts/docs-only.mts' rule): the documentation checks, not
-//               the code checks
+//   docs_only   every changed file is documentation or the skills lock (scripts/docs-only.mts' rule): the
+//               documentation checks, not the code checks
 //   deploy      something the app serves may have changed: deploy it
 //
 //   node scripts/change-scope.mts --files              stdin: the changed files, one per line (a PR's)
@@ -101,7 +101,7 @@ async function main(argv: string[]) {
   const end = randomUUID();
   console.log([`files<<${end}`, ...files, end].join("\n"));
   const said = scope.docsOnly
-    ? "Only documentation changed: documentation checks, no code checks, no deploy."
+    ? "Only documentation or the skills lock changed: documentation checks, no code checks, no deploy."
     : scope.deploy
       ? `Deploys${why ? `: ${why}` : ""}.`
       : "Only documentation, agent or developer tooling changed: nothing to deploy.";
