@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Open this branch's PR the way every PR here is opened: the description checked first, a draft, assigned to you.
 #
-#   open-pr.sh <title> <body-file> [--base <branch>] [--repo <owner/repo>]
+#   open-pr.sh <title> <body-file> [--base <branch>] [--repo <owner/repo>] [--handover] [--local]
+#
+# --handover  the PR hands work to this repo from another session: the body must have a "## Handover" section (who
+#             it is for, what was checked, what is left, how to tell it is done), and the PR gets the `handover` label
+# --local     a handover with a step that needs a browser or a sign-in, so it can't be done from a remote session:
+#             the `local` label too. Implies --handover.
 #
 # In order, stopping at the first that fails:
 #   1. not on the trunk; the body file exists and has "## Problem, and if we don't do this" and "## Sequence"
@@ -16,17 +21,19 @@
 # checks still running, one unassigned, one whose diagram didn't render.
 set -uo pipefail
 
-title=${1:-}; body=${2:-}; base=""; repo=""
+title=${1:-}; body=${2:-}; base=""; repo=""; handover=""; local_too=""
 [ $# -ge 2 ] && shift 2
 while [ $# -gt 0 ]; do
   case $1 in
     --base) base=${2:-}; shift 2 ;;
     --repo) repo=${2:-}; shift 2 ;;
+    --handover) handover=1; shift ;;
+    --local) handover=1; local_too=1; shift ;;
     *) echo "open-pr: unknown argument $1" >&2; exit 2 ;;
   esac
 done
 if [ -z "$title" ] || [ -z "$body" ]; then
-  echo "usage: open-pr.sh <title> <body-file> [--base <branch>] [--repo <owner/repo>]" >&2; exit 2
+  echo "usage: open-pr.sh <title> <body-file> [--base <branch>] [--repo <owner/repo>] [--handover] [--local]" >&2; exit 2
 fi
 [ -f "$body" ] || { echo "open-pr: no body file at $body" >&2; exit 2; }
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "open-pr: not in a git repo" >&2; exit 2; }
@@ -40,6 +47,7 @@ esac
 missing=()
 grep -q '^## Problem, and if we don.t do this' "$body" || missing+=("## Problem, and if we don't do this")
 grep -q '^## Sequence' "$body" || missing+=("## Sequence")
+[ -z "$handover" ] || grep -q '^## Handover' "$body" || missing+=("## Handover")
 if [ ${#missing[@]} -gt 0 ]; then
   printf 'open-pr: the body has no "%s" section\n' "${missing[@]}" >&2; exit 3
 fi
@@ -71,7 +79,13 @@ fi
 
 # 5: open it
 [ -n "$base" ] && args+=(--base "$base")
-out=$(gh pr create ${args[@]+"${args[@]}"} --draft --assignee @me --head "$branch" --title "$title" --body-file "$body") || { echo "$out" >&2; echo "open-pr: gh pr create failed" >&2; exit 1; }
+[ -n "$handover" ] && args+=(--label handover)
+[ -n "$local_too" ] && args+=(--label local)
+out=$(gh pr create ${args[@]+"${args[@]}"} --draft --assignee @me --head "$branch" --title "$title" --body-file "$body" 2>&1) || {
+  echo "$out" >&2; echo "open-pr: gh pr create failed" >&2
+  [ -z "$handover" ] || echo "open-pr: if a label is missing, make it once in this repo: gh label create handover; gh label create local" >&2
+  exit 1
+}
 url=$(grep -oE 'https://github\.com/[^/ ]+/[^/ ]+/pull/[0-9]+' <<<"$out" | tail -n 1)
 [ -n "$url" ] || { echo "$out" >&2; echo "open-pr: gh pr create printed no PR URL" >&2; exit 1; }
 next "$url"
