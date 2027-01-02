@@ -8,7 +8,7 @@
 #   pr-listen-hook.sh stop     Stop: blocks ending the turn while an open PR of yours, on a branch checked out in this
 #                              repo (any worktree), has no `gh event listen` running for it
 #                              and, with nothing to listen for, once each time trunk has moved since the session
-#                              last looked: says to sync, rebase its PRs that need it, and start the next work item
+#                              last looked: says to sync, rebase its PRs that need it, and work toward the repo's north star
 #   pr-listen-hook.sh prompt   UserPromptSubmit: hands the session its open PRs (those on a branch checked out in
 #                              this repo) as check-prs reads them now, so its closing table is fresh and the user
 #                              needn't type check-prs. Says nothing with no open PR, or when check-prs fails.
@@ -26,7 +26,7 @@ say() { jq -nc --arg event "$1" --arg text "$2" '{hookSpecificOutput: {hookEvent
 
 # idle: the dev loop's idle step, when a session is about to stop with nothing to listen for. Trunk moved since the
 # session last looked (remembered in this worktree's git dir: idle.trunk), so it's told once per move to sync, see to
-# its PRs and start the next work item that needs no decision from the user. Says nothing the first time, when trunk hasn't moved, when the checkout already has it, or offline.
+# its PRs and do what most serves the repo's north star (a work item, research, anything that points there). Says nothing the first time, when trunk hasn't moved, when the checkout already has it, or offline.
 idle() {
   local trunk at was stamp n
   trunk=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) || exit 0
@@ -42,7 +42,7 @@ idle() {
   jq -nc --arg r "Before you stop: $n new commit$([ "$n" = 1 ] || echo s) on $trunk since this session last looked (the dev loop's idle step).
 1. Sync: node ${here%/dev-loop/scripts}/sync-trunk/scripts/sync-trunk.mts, and read what it says needs action.
 2. $(if [ ${#mine[@]} -eq 0 ]; then echo "No open PR of yours here."; else echo "Your open PRs here: ${mine[*]}. Rebase one that conflicts, or that's behind where the repo requires up to date (your own branch only: one writer per branch), and push; leave the others."; fi)
-3. Nothing of yours in flight? List the work items (<app>-todo, or the files in todo/; in northstar.md's order when the repo has one) and start the first that is 'next' and has no 'owner:' line: say which and why in one line, then do it as the dev loop says. Don't ask first. What spends money, is posted or changed outside the repo, or is a product choice still waits for the user: write it up as a work item with an 'owner:' line and take the next one. None free to take? Say so in your closing Question line, with what you'd do next.
+3. Nothing of yours in flight? Read northstar.md when the repo has one, list the work items (<app>-todo, or the files in todo/), and do what most moves this repo toward its north star: a work item, research, or anything else that points there (using the app as its users would and writing up what got in the way, reading what users said, a new work item). Say what and why in one line, then do it. Don't ask first. A work item you take is one that is 'next' and has no 'owner:' line. What spends money, is posted or changed outside the repo, or is a product choice still waits for the user: write it up as a work item with an 'owner:' line and go on to something else.
 Then end the turn as usual. You're told once per move of trunk." '{decision: "block", reason: $r}'
   exit 0
 }
