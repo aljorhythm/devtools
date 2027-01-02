@@ -67,7 +67,9 @@ repo_report() { # repo_report <dir>
         elif [ "$dirty" != 0 ]; then echo "- keep: \`$path\` (${branch:-detached}): $dirty uncommitted change(s)"
         elif [ -z "$branch" ]; then echo "- keep: \`$path\`: detached, look before removing"
         elif contained "$root" "$base" "$branch" || merged_pr "$root" "$branch"; then
-          echo "- done: \`$path\` ($branch): clean, all in \`$base\`: \`git -C $root worktree remove $path && git -C $root branch -D $branch\`"
+          # git refuses a plain remove where the index holds a submodule; the worktree is already known to be clean.
+          force=""; git -C "$path" ls-files -s 2>/dev/null | grep -q '^160000 ' && force=" --force"
+          echo "- done: \`$path\` ($branch): clean, all in \`$base\`: \`git -C $root worktree remove$force $path && git -C $root branch -D $branch\`"
         else echo "- keep: \`$path\` ($branch): has commits not in \`$base\`"; fi
         path="" ;;
     esac

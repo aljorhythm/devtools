@@ -74,6 +74,11 @@ git rev-list --left-right --count origin/$(target_branch)...HEAD   # e.g. origin
 | `N 1` | Behind target by N | Rebase first |
 | `N 2+` | Multiple commits | Squash to 1 |
 
+**When a script made the edits, read `git diff --stat` before committing,** and see each file you meant to change
+in it. A script that stops halfway (a failed assertion, a pattern that matched nothing) leaves some files
+untouched, and the commit after it goes through all the same. *(Source: a PR was pushed with only its test,
+because the script that edited the code had stopped on an assertion and the commit ran anyway, 2027-01-02.)*
+
 ### 3. Generate Commit Message
 
 Follow the style of `git log --oneline -10`. If the repo uses JIRA or issue tickets, take the ticket from the

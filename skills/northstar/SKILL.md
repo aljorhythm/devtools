@@ -44,6 +44,10 @@ away from it.
 - **It keeps itself honest.** A finished item's file is deleted, so its link here breaks and the link check
   fails until the list is updated. Whoever finishes an item updates this file in the same PR: drop the line,
   and promote or write the next.
+  - **The link check only sees a finished item.** A PR that makes an "In the way" line untrue without deleting
+    a file (what was missing is now live, a number can now be read) changes that line in the same PR.
+    *(Source: one app's list still said "nothing is charged" on the day its production began taking payments,
+    found by another session's read, 2027-01-02.)*
 - **A branch with no work item says so,** in words ("no work item yet: write one first"). That is the next
   thing to do on it.
 - **Say whether making money is a goal.** Where it is, paying is a number of its own, after use. Where it
