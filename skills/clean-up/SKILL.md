@@ -66,6 +66,10 @@ space freed if it matters), what was kept and why, and what's waiting on the use
   merged, the folder is gone. "Looks old" is a reason to ask, not to delete.
 - **One removal per thing:** a worktree with `git worktree remove` (never `rm -rf`, which leaves git's record
   behind), a branch with `git branch -D` or `git push origin --delete`, a process with `kill` (not `kill -9` first).
+  - **A repo with submodules needs `git worktree remove --force`:** without it git answers "working trees
+    containing submodules cannot be moved or removed". The report prints `--force` for such a worktree, and only
+    once it has found it clean. *(Source: the printed command failed on a merged, clean worktree of a repo with
+    submodules, 2027-01-02.)*
 - **Delete only what's still there.** Most repos delete a pull request's branch when it merges, so a
   `git push origin --delete` after a merge fails with "remote ref does not exist". Take the commands from the
   report, which lists only what exists; by hand, look first:

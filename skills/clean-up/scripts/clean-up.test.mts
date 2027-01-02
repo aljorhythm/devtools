@@ -70,3 +70,18 @@ test("asks GitHub for the repo's pull requests once, not once per branch, and re
   const calls = execFileSync("cat", [log], { encoding: "utf8" }).trim().split("\n").filter((l) => l.startsWith("pr list"));
   assert.equal(calls.length, 1);
 });
+
+test("a worktree of a repo with submodules is removed with --force, which git needs there", () => {
+  const root = repo();
+  // A submodule entry in the index is enough for git to refuse a plain `worktree remove`.
+  git(root, "update-index", "--add", "--cacheinfo", `160000,${git(root, "rev-parse", "HEAD").trim()},sub`);
+  git(root, "commit", "-q", "-m", "sub");
+  const wt = join(root, "..", "wt-sub");
+  git(root, "worktree", "add", "-q", "-b", "wt-sub", wt, "main");
+  const out = spawnSync("bash", [SCRIPT, root], { encoding: "utf8", env: { ...process.env, CLEAN_UP_REMOTE: "0", PATH: process.env.PATH ?? "" } }).stdout;
+  const line = out.split("\n").find((l) => l.includes("(wt-sub)")) ?? "";
+  assert.match(line, /worktree remove --force /);
+  const command = line.match(/: `(git [^`]*)`$/)?.[1] ?? "";
+  assert.equal(spawnSync("bash", ["-c", command], { encoding: "utf8" }).status, 0, `the printed command fails: ${command}`);
+  assert.doesNotMatch(out.split("\n").find((l) => l.includes("(wt-merged)")) ?? "", /--force/);
+});
