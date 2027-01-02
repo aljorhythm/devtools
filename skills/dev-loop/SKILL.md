@@ -216,13 +216,18 @@ moved since it last looked, it blocks the stop once and says to:
 1. **Sync** (step 0).
 2. **See to its own PRs:** rebase one that conflicts, or that's behind where the repo requires up to date. Its own
    branches only.
-3. **Start the next work item** when nothing of its own is in flight: the first that is `next` and has no
-   `owner:` line, in `northstar.md`'s order when the repo has one. It says which and why in one line, and doesn't
-   ask first: the user still merges what comes of it. *(Source: the user woke to six hours with no updates; the
-   step had said "Don't start it unasked", so every session finished, asked and waited, 2027-01-02.)*
+3. **Work toward the repo's north star** when nothing of its own is in flight: read `northstar.md` when the
+   repo has one, list the work items, and do what most moves the repo toward it. That may be a work item, and
+   it may as well be research, using the app as its users would and writing up what got in the way, reading
+   what users said, or writing a new work item: anything that points there. It says what and why in one line,
+   and doesn't ask first: the user still merges what comes of it. *(Source: the user woke to six hours with no
+   updates; the step had said "Don't start it unasked", so every session finished, asked and waited. And of
+   the first fix, which said to start the next item: "not necessary start on the next item, it might be a
+   todo, or research, anything that points to northstar", 2027-01-02.)*
+   **A work item it takes** is one that is `next` and has no `owner:` line.
    **What still waits for the user:** anything that spends money, is posted or changed outside the repo, or is
-   a product choice. The session writes it up as a work item with an `owner:` line and takes the next one. With
-   none free to take, it says so in the closing Question line, with what it would do next.
+   a product choice. The session writes it up as a work item with an `owner:` line and goes on to something
+   else.
    **List them each time:** run `<app>-todo` (or read the statuses in `todo/`) before saying which is next, or
    that none is left. Never from memory: items are added and change status between turns. *(Source: a session
    told the user no `next` item was left when two were, going by what it remembered, 2027-01-02.)*

@@ -124,7 +124,7 @@ const checkout = () => {
   };
 };
 
-test("stopping when trunk has moved since the session last looked: says to sync, see to its PRs and start the next item, once", () => {
+test("stopping when trunk has moved since the session last looked: says to sync, see to its PRs and work toward the north star, once", () => {
   const at = checkout();
   try {
     assert.equal(at.stop(), ""); // the first stop: nothing to compare with yet
@@ -136,7 +136,9 @@ test("stopping when trunk has moved since the session last looked: says to sync,
     assert.match(out.reason, /2 new commits on origin\/main/);
     assert.match(out.reason, /sync-trunk\.mts/);
     assert.match(out.reason, /No open PR of yours here/);
-    assert.match(out.reason, /start the first that is 'next' and has no 'owner:' line/);
+    assert.match(out.reason, /do what most moves this repo toward its north star/);
+    assert.match(out.reason, /a work item, research, or anything else that points there/);
+    assert.match(out.reason, /has no 'owner:' line/); // a work item it takes is one that needs no decision
     assert.match(out.reason, /Don't ask first/);
     assert.doesNotMatch(out.reason, /Don't start it unasked/);
     assert.match(out.reason, /spends money/); // what still waits for the owner
