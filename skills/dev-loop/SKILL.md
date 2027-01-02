@@ -235,6 +235,11 @@ because they reach every session and this skill only the ones that load it:
 - **At the start of a session,** `session-start-hook.sh` syncs trunk and the skills, then tells the session the
   routine in a few lines: trunk is synced for it, each PR gets a listener, each message brings its PRs' state,
   and how a turn ends. After a long conversation is summarised it is told again.
+  - **A repo with a `northstar.md` at its root has that named first:** what the repo is for and what comes
+    first, read by every session and not only an idle one, so what the user asks for is weighed against it
+    too, and worked toward in small, lean steps. What the file says is the repo's own. *(Source: the user woke
+    to six hours with no updates and asked for a north star in each repo that every session is aware of,
+    2027-01-02.)*
 - **With each message from the user,** `pr-listen-hook.sh prompt` hands the session its open PRs (those on a branch
   checked out in this repo) as `check-prs` reads them at that moment. The closing table is then fresh without
   anyone asking. It says nothing with no open PR, or when `check-prs` fails or takes too long.

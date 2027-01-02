@@ -50,6 +50,20 @@ test("every session is told the routine, whether or not there is anything else t
   }
 });
 
+test("a repo with a northstar.md: every session is told to read it first, and to work toward it in small steps", () => {
+  const { tmp, repo, start } = setUp();
+  try {
+    assert.doesNotMatch(all(start()), /northstar\.md/); // none yet: nothing said about one
+    writeFileSync(join(repo, "northstar.md"), "# North star\n");
+    const told = all(start());
+    assert.match(told, /Read northstar\.md first/);
+    assert.match(told, /small, lean steps/);
+    assert.ok(told.indexOf("northstar.md") < told.indexOf("Before any code change"), "before the other lines");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("skills never installed from this lock: installs them, then says nothing while the lock is the same", () => {
   const { tmp, repo, start, installs } = setUp();
   try {
