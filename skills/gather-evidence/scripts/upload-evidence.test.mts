@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -26,8 +26,8 @@ function upload(args: string[], env: Record<string, string> = {}) {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CLOUDINARY.includes(name)));
   const out = spawnSync("bash", [SCRIPT, ...args], { encoding: "utf8", env: {
     ...clean, PATH: `${tmp}:${process.env.PATH}`, UPLOAD: JSON.stringify({ secure_url: URL }), FETCHED: "200 image/png", ...env } });
-  let sent: string[] = [];
-  try { sent = readFileSync(calls, "utf8").trim().split("\n"); } catch { /* curl was never called */ }
+  // No file: curl was never called.
+  const sent = existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : [];
   return { ...out, sent };
 }
 const unsigned = { CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_UPLOAD_PRESET: "evidence" };
