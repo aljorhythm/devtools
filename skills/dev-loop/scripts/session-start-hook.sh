@@ -12,7 +12,7 @@
 #   installed last is remembered in the git dir (skills-lock.installed: the lock's SHA-256), so a current checkout
 #   costs one hash.
 # Then, every time, the routine: how a session works here, in a few lines, so a session that never loads the skill
-# still ends its turns the same way. Never stashes, resets or discards.
+# still ends its turns the same way. With a northstar.md in the repo, its first line says to read it. Never stashes, resets or discards.
 # Reads the hook's JSON on stdin; prints the hook's JSON answer; never blocks the session.
 set -uo pipefail
 
@@ -55,7 +55,12 @@ all_skills_current() {
 }
 # What every session is told, whether or not it ever loads the dev-loop skill: the hooks reach every session, and a
 # skill only the ones that load it. Short on purpose; the skill has the rest.
-routine="How a session works in this repo (the dev-loop skill has the rest: read it before a change):
+# A repo that has a northstar.md (what it is for, and what comes first) has every session read it, not only an idle
+# one: what the user asks for is weighed against it too. The file's content is the repo's own.
+northstar=""
+[ -f "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)/northstar.md" ] && northstar="
+- Read northstar.md first: what this repo is for, and what comes first. Weigh what you're asked against it, and work toward it in small, lean steps."
+routine="How a session works in this repo (the dev-loop skill has the rest: read it before a change):$northstar
 - Trunk is synced for you, at the start and whenever it moves. The user should never have to type sync-trunk or check-prs.
 - Before any code change, load this app's test-first skill (<app>-tdd): one failing test, seen failing for the right reason, then the code for it. Not tests in a batch, and not a test written after.
 - One behaviour per PR, split before it is opened and not after a review: a PR someone can read in one sitting.
