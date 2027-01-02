@@ -216,8 +216,13 @@ moved since it last looked, it blocks the stop once and says to:
 1. **Sync** (step 0).
 2. **See to its own PRs:** rebase one that conflicts, or that's behind where the repo requires up to date. Its own
    branches only.
-3. **Recommend the next work item** when nothing of its own is in flight: look at `<app>-todo` and name one in the
-   closing Question line, with why. It doesn't start the item unasked.
+3. **Start the next work item** when nothing of its own is in flight: the first that is `next` and has no
+   `owner:` line, in `northstar.md`'s order when the repo has one. It says which and why in one line, and doesn't
+   ask first: the user still merges what comes of it. *(Source: the user woke to six hours with no updates; the
+   step had said "Don't start it unasked", so every session finished, asked and waited, 2027-01-02.)*
+   **What still waits for the user:** anything that spends money, is posted or changed outside the repo, or is
+   a product choice. The session writes it up as a work item with an `owner:` line and takes the next one. With
+   none free to take, it says so in the closing Question line, with what it would do next.
    **List them each time:** run `<app>-todo` (or read the statuses in `todo/`) before saying which is next, or
    that none is left. Never from memory: items are added and change status between turns. *(Source: a session
    told the user no `next` item was left when two were, going by what it remembered, 2027-01-02.)*
